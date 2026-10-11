@@ -27,6 +27,13 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                mouse_x, mouse_y = event.pos
+                world_x = mouse_x + camera.x
+                world_y = mouse_y + camera.y
+                col = world_x // TILE_SIZE
+                row = world_y // TILE_SIZE
+                print(col, row)
 
         # 2. Update game state
         player.update(world)

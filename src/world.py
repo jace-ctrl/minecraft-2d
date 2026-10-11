@@ -11,6 +11,13 @@ from settings import (
 GRASS_ROW = 20
 DIRT_DEPTH = 4
 
+def load_textures():
+    names = {GRASS: "grass", DIRT: "dirt", STONE: "stone"}
+    textures = {}
+    for block, name in names.items():
+        image = pygame.image.load(f"public/textures/{name}.png").convert()
+        textures[block] = pygame.transform.scale(image, (TILE_SIZE, TILE_SIZE))
+    return textures
 
 class World:
     def __init__(self):
@@ -19,6 +26,7 @@ class World:
         self.width = self.cols * TILE_SIZE
         self.height = self.rows * TILE_SIZE
         self.grid = self.generate()
+        self.textures = load_textures()
 
     def generate(self):
         grid = [[AIR] * self.cols for _ in range(self.rows)]
@@ -79,4 +87,4 @@ class World:
                     continue
                 x = col * TILE_SIZE - camera.x
                 y = row * TILE_SIZE - camera.y
-                pygame.draw.rect(screen, BLOCK_COLORS[block], (x, y, TILE_SIZE, TILE_SIZE))
+                screen.blit(self.textures[block], (x, y))
