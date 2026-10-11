@@ -10,14 +10,3 @@ pip install -r requirements.txt
 ```zsh
 git config --global pull.rebase false
 ```
-
-
-# Tasks
-Jace:
-- 
-
-Jonathan:
-- 
-
-Jake:
-- 

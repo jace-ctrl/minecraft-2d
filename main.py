@@ -1,6 +1,9 @@
 import pygame
 
-from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR
+from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, TILE_SIZE
+from src.world import World
+from src.player import Player
+from src.camera import Camera
 
 
 def main():
@@ -9,6 +12,15 @@ def main():
     pygame.display.set_caption(TITLE)
     clock = pygame.time.Clock()
 
+    world = World()
+    camera = Camera(world.width, world.height)
+
+    # Start in the middle of the world, standing on the surface
+    spawn_col = world.cols // 2
+    spawn_x = spawn_col * TILE_SIZE + TILE_SIZE // 2
+    spawn_y = world.surface_row(spawn_col) * TILE_SIZE
+    player = Player(spawn_x, spawn_y)
+
     running = True
     while running:
         # 1. Handle events
@@ -16,10 +28,14 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
 
-        # 2. Update game state (nothing yet)
+        # 2. Update game state
+        player.update(world)
+        camera.update(player.rect)
 
         # 3. Draw
         screen.fill(SKY_COLOR)
+        world.draw(screen, camera)
+        player.draw(screen, camera)
         pygame.display.flip()
 
         clock.tick(FPS)
