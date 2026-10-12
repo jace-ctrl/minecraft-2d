@@ -59,6 +59,13 @@ class World:
             return True
         return self.grid[row][col] != AIR
 
+    def set_block(self, col, row, block):
+        if col < 0 or col >=self.cols:
+            return
+        if row < 0 or row >= self.rows:
+            return
+        self.grid[row][col] = block
+
     def solid_tiles_touching(self, rect):
         tiles = []
         first_col = int(rect.left // TILE_SIZE)

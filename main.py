@@ -1,6 +1,6 @@
 import pygame
 
-from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, TILE_SIZE
+from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, TILE_SIZE, AIR
 from src.world import World
 from src.player import Player
 from src.camera import Camera
@@ -33,7 +33,12 @@ def main():
                 world_y = mouse_y + camera.y
                 col = world_x // TILE_SIZE
                 row = world_y // TILE_SIZE
-                print(col, row)
+                if event.button == 1: # left click: remove block
+                    world.set_block(col, row, AIR)
+                elif event.button == 3: #right click: place block
+                    tile = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+                    if not world.is_solid(col, row) and not player.rect.colliderect(tile):
+                        world.set_block(col, row, 1) # place a dirt block
 
         # 2. Update game state
         player.update(world)
