@@ -1,5 +1,4 @@
 import math
-
 import pygame
 
 from settings import (
@@ -11,9 +10,17 @@ from src.player import Player
 from src.camera import Camera
 
 
-def hovered_tile(camera):
-    # Which tile (col, row) is under the mouse right now?
+def game_mouse_pos(scale, offset_x, offset_y):
+    # Convert the real mouse position (window pixels) into game-surface
+    # pixels, so clicks land on the right tile no matter the window size.
     mouse_x, mouse_y = pygame.mouse.get_pos()
+    game_x = (mouse_x - offset_x) / scale
+    game_y = (mouse_y - offset_y) / scale
+    return int(game_x), int(game_y)
+
+
+def hovered_tile(camera, mouse_pos):
+    mouse_x, mouse_y = mouse_pos
     col = (mouse_x + camera.x) // TILE_SIZE
     row = (mouse_y + camera.y) // TILE_SIZE
     return col, row
@@ -24,7 +31,6 @@ def in_world(world, col, row):
 
 
 def in_reach(player, col, row):
-    # Distance from the player's centre to the tile's centre, in pixels
     tile_cx = col * TILE_SIZE + TILE_SIZE // 2
     tile_cy = row * TILE_SIZE + TILE_SIZE // 2
     px, py = player.rect.center
@@ -32,8 +38,6 @@ def in_reach(player, col, row):
 
 
 def can_break(world, player, col, row):
-    # Anything that isn't air can be broken (torches too, even though
-    # you can walk through them)
     return (in_world(world, col, row)
             and in_reach(player, col, row)
             and world.block_at(col, row) != AIR)
@@ -50,62 +54,94 @@ def can_place(world, player, col, row):
             and not player.rect.colliderect(tile))
 
 
-def draw_tile_outline(screen, camera, col, row, colour):
-    # Back from tile coords to screen coords, then draw just the border
+def draw_tile_outline(surface, camera, col, row, colour):
     x = col * TILE_SIZE - camera.x
     y = row * TILE_SIZE - camera.y
     rect = pygame.Rect(x, y, TILE_SIZE, TILE_SIZE)
-    pygame.draw.rect(screen, colour, rect, 2)  # last arg = border width
+    pygame.draw.rect(surface, colour, rect, 2)
+
+
+def fit_to_window(window_width, window_height):
+    # Work out how much to scale the 1280x720 game surface so it fits
+    # inside the window without stretching, and where to put it so it
+    # sits in the middle. Leftover space becomes black bars.
+    scale = min(window_width / SCREEN_WIDTH, window_height / SCREEN_HEIGHT)
+    scaled_width = int(SCREEN_WIDTH * scale)
+    scaled_height = int(SCREEN_HEIGHT * scale)
+    offset_x = (window_width - scaled_width) // 2
+    offset_y = (window_height - scaled_height) // 2
+    return scale, scaled_width, scaled_height, offset_x, offset_y
 
 
 def main():
     pygame.init()
-    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+
+    window_width = SCREEN_WIDTH
+    window_height = SCREEN_HEIGHT
+    window = pygame.display.set_mode((window_width, window_height), pygame.RESIZABLE)
     pygame.display.set_caption(TITLE)
     clock = pygame.time.Clock()
 
+    # Everything is drawn onto this fixed-size surface. It never changes
+    # size, so the game always looks the same no matter the window size.
+    game_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+
     world = World()
+    # Camera stays at SCREEN_WIDTH x SCREEN_HEIGHT because that is the
+    # size of game_surface. Do NOT resize it when the window changes.
     camera = Camera(world.width, world.height)
 
-    # Start in the middle of the world, standing on the surface
     spawn_col = world.cols // 2
     spawn_x = spawn_col * TILE_SIZE + TILE_SIZE // 2
     spawn_y = world.surface_row(spawn_col) * TILE_SIZE
     player = Player(spawn_x, spawn_y)
 
+    scale, scaled_width, scaled_height, offset_x, offset_y = fit_to_window(
+        window_width, window_height)
+
     running = True
     while running:
-        # 1. Handle events
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-            if event.type == pygame.MOUSEBUTTONDOWN:
-                col, row = hovered_tile(camera)
+
+            elif event.type == pygame.VIDEORESIZE:
+                window_width, window_height = event.size
+                window = pygame.display.set_mode((window_width, window_height), pygame.RESIZABLE)
+                scale, scaled_width, scaled_height, offset_x, offset_y = fit_to_window(
+                    window_width, window_height)
+
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
+                col, row = hovered_tile(camera, mouse_pos)
                 if event.button == 1 and can_break(world, player, col, row):
                     world.set_block(col, row, AIR)
                 elif event.button == 3 and can_place(world, player, col, row):
                     world.set_block(col, row, GRASS)
 
-        # 2. Update game state
         player.update(world)
         camera.update(player.rect)
 
-        # 3. Draw
-        screen.fill(SKY_COLOR)
-        world.draw(screen, camera)
-        player.draw(screen, camera)
+        # 1. Draw the game at its normal size onto game_surface
+        game_surface.fill(SKY_COLOR)
+        world.draw(game_surface, camera)
+        player.draw(game_surface, camera)
 
-        # Outline the tile under the mouse (drawn last so it sits on top).
-        # Black if you can break or place here, red if you can't.
-        col, row = hovered_tile(camera)
+        mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
+        col, row = hovered_tile(camera, mouse_pos)
         if can_break(world, player, col, row) or can_place(world, player, col, row):
             color = OUTLINE_COLOR
         else:
             color = BAD_OUTLINE_COLOR
-        draw_tile_outline(screen, camera, col, row, color)
+        draw_tile_outline(game_surface, camera, col, row, color)
+
+        # 2. Scale game_surface up (or down) to fit the window and show it.
+        # pygame.transform.scale uses nearest-neighbour, so pixels stay crisp.
+        window.fill((0, 0, 0))
+        scaled = pygame.transform.scale(game_surface, (scaled_width, scaled_height))
+        window.blit(scaled, (offset_x, offset_y))
 
         pygame.display.flip()
-
         clock.tick(FPS)
 
     pygame.quit()

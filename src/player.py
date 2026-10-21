@@ -1,7 +1,7 @@
 import pygame
 
 from settings import (
-    PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED, PLAYER_COLOR,
+    PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED,
 )
 
@@ -15,6 +15,14 @@ class Player:
         self.vel_y = 0
         self.on_ground = False
 
+        # convert_alpha keeps the see-through pixels around the player
+        image = pygame.image.load("public/textures/player.png").convert_alpha()
+        image = pygame.transform.scale(image, (PLAYER_WIDTH, PLAYER_HEIGHT))
+        # Drawn facing right; flip it once now so we don't flip every frame
+        self.image_right = image
+        self.image_left = pygame.transform.flip(image, True, False)
+        self.facing_right = True
+
     def update(self, world):
         keys = pygame.key.get_pressed()
 
@@ -23,6 +31,12 @@ class Player:
             dx -= PLAYER_SPEED
         if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
             dx += PLAYER_SPEED
+
+        # Remember which way we last moved so the sprite faces that way
+        if dx > 0:
+            self.facing_right = True
+        elif dx < 0:
+            self.facing_right = False
 
         jump = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP]
         if jump and self.on_ground:
@@ -50,4 +64,5 @@ class Player:
             self.vel_y = 0
 
     def draw(self, screen, camera):
-        pygame.draw.rect(screen, PLAYER_COLOR, self.rect.move(-camera.x, -camera.y))
+        image = self.image_right if self.facing_right else self.image_left
+        screen.blit(image, self.rect.move(-camera.x, -camera.y))

@@ -157,11 +157,13 @@ class World:
     # ---------- drawing ----------
 
     def draw(self, screen, camera):
-        # Only draw the tiles the camera can see
+        # Only draw the tiles the camera can see.
+        # Use the camera's CURRENT size, not the SCREEN_WIDTH/SCREEN_HEIGHT
+        # constants, so a resized window still fills with tiles.
         first_col = camera.x // TILE_SIZE
-        last_col = min((camera.x + SCREEN_WIDTH) // TILE_SIZE, self.cols - 1)
+        last_col = min((camera.x + camera.width) // TILE_SIZE, self.cols - 1)
         first_row = camera.y // TILE_SIZE
-        last_row = min((camera.y + SCREEN_HEIGHT) // TILE_SIZE, self.rows - 1)
+        last_row = min((camera.y + camera.height) // TILE_SIZE, self.rows - 1)
         for row in range(first_row, last_row + 1):
             for col in range(first_col, last_col + 1):
                 x = col * TILE_SIZE - camera.x

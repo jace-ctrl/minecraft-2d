@@ -71,7 +71,7 @@ BLOCK_COLORS = {
 
 # BIOME SETTINGS
 BIOMES = {
-    "hills": {"top": GRASS, "fill": DIRT},
+    "hills": {"top": GRASS, "fill": DIRT, "base": 18, "amp": 6},
     "plains": {"top": GRASS, "fill": DIRT,  "base": 20, "amp": 4},
     "desert": {"top": SAND,  "fill": SAND,  "base": 22, "amp": 1},
     "mountains": {"top": STONE, "fill": STONE, "base": 10, "amp": 9},
@@ -81,8 +81,8 @@ BIOMES = {
 
 
 # PLAYER
-PLAYER_WIDTH = 24
-PLAYER_HEIGHT = 56
+PLAYER_WIDTH = 32
+PLAYER_HEIGHT = 60
 PLAYER_SPEED = 5
 PLAYER_COLOR = (60, 90, 200)
 GRAVITY = 0.5
