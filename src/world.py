@@ -1,6 +1,5 @@
 import math
 from collections import deque
-import pygame
 
 from settings import (
     SCREEN_WIDTH, SCREEN_HEIGHT, TILE_SIZE, WORLD_COLS, WORLD_ROWS,
