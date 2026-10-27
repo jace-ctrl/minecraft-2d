@@ -2,6 +2,7 @@ import pygame
 
 from settings import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
+    CROUCH_HEIGHT, CROUCH_SPEED,
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED,
 )
 
@@ -14,23 +15,59 @@ class Player:
         self.rect.midbottom = (x, y)
         self.vel_y = 0
         self.on_ground = False
+        self.crouching = False
 
         # convert_alpha keeps the see-through pixels around the player
         image = pygame.image.load("public/textures/player.png").convert_alpha()
-        image = pygame.transform.scale(image, (PLAYER_WIDTH, PLAYER_HEIGHT))
-        # Drawn facing right; flip it once now so we don't flip every frame
-        self.image_right = image
-        self.image_left = pygame.transform.flip(image, True, False)
+
+        # Normal (standing) sprite, drawn facing right; flip it once now so
+        # we don't flip every frame
+        standing = pygame.transform.scale(image, (PLAYER_WIDTH, PLAYER_HEIGHT))
+        self.stand_right = standing
+        self.stand_left = pygame.transform.flip(standing, True, False)
+
+        # Crouching sprite: same width, squished down to CROUCH_HEIGHT
+        crouched = pygame.transform.scale(image, (PLAYER_WIDTH, CROUCH_HEIGHT))
+        self.crouch_right = crouched
+        self.crouch_left = pygame.transform.flip(crouched, True, False)
+
         self.facing_right = True
+
+    def set_height(self, new_height):
+        # Change how tall the hitbox is while keeping the feet in the same spot
+        feet = self.rect.midbottom
+        self.rect.height = new_height
+        self.rect.midbottom = feet
+
+    def can_stand_up(self, world):
+        # Pretend we're full height and see if anything is in the way.
+        # If a block is over our head we have to stay crouched.
+        test = self.rect.copy()
+        test.height = PLAYER_HEIGHT
+        test.midbottom = self.rect.midbottom
+        return len(world.solid_tiles_touching(test)) == 0
 
     def update(self, world):
         keys = pygame.key.get_pressed()
 
+        # --- Crouching ---
+        want_crouch = (keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
+                       or keys[pygame.K_s] or keys[pygame.K_DOWN])
+
+        if want_crouch and not self.crouching:
+            self.crouching = True
+            self.set_height(CROUCH_HEIGHT)
+        elif not want_crouch and self.crouching and self.can_stand_up(world):
+            self.crouching = False
+            self.set_height(PLAYER_HEIGHT)
+
+        speed = CROUCH_SPEED if self.crouching else PLAYER_SPEED
+
         dx = 0
         if keys[pygame.K_a] or keys[pygame.K_LEFT]:
-            dx -= PLAYER_SPEED
+            dx -= speed
         if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
-            dx += PLAYER_SPEED
+            dx += speed
 
         # Remember which way we last moved so the sprite faces that way
         if dx > 0:
@@ -38,8 +75,9 @@ class Player:
         elif dx < 0:
             self.facing_right = False
 
+        # No jumping while crouched
         jump = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP]
-        if jump and self.on_ground:
+        if jump and self.on_ground and not self.crouching:
             self.vel_y = -JUMP_SPEED
 
         self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
@@ -64,5 +102,8 @@ class Player:
             self.vel_y = 0
 
     def draw(self, screen, camera):
-        image = self.image_right if self.facing_right else self.image_left
+        if self.crouching:
+            image = self.crouch_right if self.facing_right else self.crouch_left
+        else:
+            image = self.stand_right if self.facing_right else self.stand_left
         screen.blit(image, self.rect.move(-camera.x, -camera.y))

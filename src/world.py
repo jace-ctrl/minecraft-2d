@@ -1,15 +1,15 @@
-import math
+import random
 from collections import deque
+import pygame
 
 from settings import (
-    SCREEN_WIDTH, SCREEN_HEIGHT, TILE_SIZE, WORLD_COLS, WORLD_ROWS,
-    AIR, GRASS, DIRT, STONE, NON_SOLID, BLOCK_TEXTURES,
+    TILE_SIZE, WORLD_COLS, WORLD_ROWS,
+    AIR, GRASS, STONE, WOOD, BEDROCK, NON_SOLID, BLOCK_TEXTURES, BIOMES,
+    WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH,
+    CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE,
+    BEDROCK_ROWS, BORDER_WALL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES,
 )
-
-# Average row of the surface (row 0 is the top of the world)
-GRASS_ROW = 20
-DIRT_DEPTH = 4
 
 
 def load_textures():
@@ -34,30 +34,139 @@ def make_shades():
 
 
 class World:
-    def __init__(self):
+    def __init__(self, seed=WORLD_SEED):
+        # Every random choice goes through self.rng, so the same seed
+        # always builds the same world. Great for saving and for debugging.
+        self.seed = seed if seed is not None else random.randrange(1 << 30)
+        self.rng = random.Random(self.seed)
+
         self.cols = WORLD_COLS
         self.rows = WORLD_ROWS
         self.width = self.cols * TILE_SIZE
         self.height = self.rows * TILE_SIZE
+        self.heights = []            # surface row per column, filled by generate()
         self.grid = self.generate()
         self.textures = load_textures()
         self.shades = make_shades()
         self.light = []
         self.compute_light()
 
+    # ---------- generation ----------
+
     def generate(self):
         grid = [[AIR] * self.cols for _ in range(self.rows)]
+        column_biome = self.pick_biomes()
+        self.heights = self.build_heightmap(column_biome)
+
+        # Layers, top to bottom: top block, fill, stone, bedrock
         for col in range(self.cols):
-            # Gentle hills: never more than one block of change per column
-            surface = GRASS_ROW + round(4 * math.sin(col / 10) + 2 * math.sin(col / 23))
+            biome = BIOMES[column_biome[col]]
+            surface = self.heights[col]
             for row in range(surface, self.rows):
-                if row == surface:
-                    grid[row][col] = GRASS
-                elif row <= surface + DIRT_DEPTH:
-                    grid[row][col] = DIRT
+                if row >= self.rows - BEDROCK_ROWS:
+                    grid[row][col] = BEDROCK
+                elif row == surface:
+                    grid[row][col] = biome["top"]
+                elif row <= surface + FILL_DEPTH:
+                    grid[row][col] = biome["fill"]
                 else:
                     grid[row][col] = STONE
+
+        self.carve_caves(grid)
+        self.plant_trees(grid, column_biome)
         return grid
+
+    def pick_biomes(self):
+        # One biome name per column. The world is a row of strips, each
+        # a random length, and no two neighbouring strips are the same.
+        names = list(BIOMES)
+        column_biome = []
+        current = self.rng.choice(names)
+        while len(column_biome) < self.cols:
+            length = self.rng.randint(BIOME_MIN_LENGTH, BIOME_MAX_LENGTH)
+            column_biome.extend([current] * length)
+            current = self.rng.choice([n for n in names if n != current])
+        return column_biome[:self.cols]
+
+    def noise1d(self, step, amplitude):
+        # "Value noise": a random control point every `step` columns, with a
+        # smooth curve between them. Layer a big slow one and a small fast one
+        # and you get natural-looking terrain.
+        points = [self.rng.uniform(-1, 1) for _ in range(self.cols // step + 2)]
+        values = []
+        for col in range(self.cols):
+            i, t = divmod(col, step)
+            t /= step
+            t = t * t * (3 - 2 * t)          # smoothstep: no sharp corners
+            values.append(amplitude * (points[i] * (1 - t) + points[i + 1] * t))
+        return values
+
+    def build_heightmap(self, column_biome):
+        big = self.noise1d(step=16, amplitude=0.7)
+        small = self.noise1d(step=5, amplitude=0.3)
+
+        # 1. Each column wants to be at its biome's base, wobbled by its amp
+        raw = []
+        for col, name in enumerate(column_biome):
+            biome = BIOMES[name]
+            raw.append(biome["base"] + biome["amp"] * (big[col] + small[col]))
+
+        # 2. Average over a window so biome boundaries ramp instead of cliff
+        heights = []
+        half = BIOME_BLEND // 2
+        lowest_allowed = self.rows - BEDROCK_ROWS - FILL_DEPTH - 3
+        for col in range(self.cols):
+            lo = max(0, col - half)
+            hi = min(self.cols, col + half + 1)
+            avg = sum(raw[lo:hi]) / (hi - lo)
+            heights.append(max(3, min(lowest_allowed, round(avg))))
+        return heights
+
+    def carve_caves(self, grid):
+        # Each cave is a "worm": start underground, wander, clear a blob
+        # around yourself each step. Never breaks through the surface.
+        floor = self.rows - BEDROCK_ROWS
+        for _ in range(CAVE_COUNT):
+            col = self.rng.randrange(2, self.cols - 2)
+            row = self.rng.randint(self.heights[col] + CAVE_MIN_DEPTH, floor - 2)
+            dc, dr = self.rng.choice([-1, 1]), 0
+            for _ in range(self.rng.randint(CAVE_MIN_LENGTH, CAVE_MAX_LENGTH)):
+                for r in (row - 1, row, row + 1):
+                    for c in (col, col + 1):
+                        if 1 <= c < self.cols - 1 and self.heights[c] + 1 < r < floor:
+                            grid[r][c] = AIR
+                # Mostly keep going the same way, sometimes turn
+                if self.rng.random() < 0.25:
+                    dc = self.rng.choice([-1, 0, 1])
+                if self.rng.random() < 0.35:
+                    dr = self.rng.choice([-1, 0, 1])
+                col += dc
+                row += dr
+                if not (1 <= col < self.cols - 1):
+                    break
+                if not (self.heights[col] + CAVE_MIN_DEPTH <= row < floor - 1):
+                    break
+
+    def plant_trees(self, grid, column_biome):
+        spawn_col = self.cols // 2
+        for col in range(2, self.cols - 2):
+            if BIOMES[column_biome[col]]["top"] != GRASS:
+                continue
+            if abs(col - spawn_col) < 3:          # keep the spawn clear
+                continue
+            if self.rng.random() > TREE_CHANCE:
+                continue
+            top = self.heights[col]
+            for row in range(top - self.rng.randint(3, 5), top):
+                if row >= 0:
+                    grid[row][col] = WOOD
+
+    def add_border_walls(self, grid):
+        if not BORDER_WALL:
+            return
+        for row in range(self.rows):
+            grid[row][0] = BEDROCK
+            grid[row][self.cols - 1] = BEDROCK
 
     # ---------- blocks ----------
 
@@ -157,8 +266,6 @@ class World:
 
     def draw(self, screen, camera):
         # Only draw the tiles the camera can see.
-        # Use the camera's CURRENT size, not the SCREEN_WIDTH/SCREEN_HEIGHT
-        # constants, so a resized window still fills with tiles.
         first_col = camera.x // TILE_SIZE
         last_col = min((camera.x + camera.width) // TILE_SIZE, self.cols - 1)
         first_row = camera.y // TILE_SIZE

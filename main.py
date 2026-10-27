@@ -2,12 +2,13 @@ import math
 import pygame
 
 from settings import (
-    SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR,
+    SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
     OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, GRASS, REACH,
 )
 from src.world import World
 from src.player import Player
 from src.camera import Camera
+# from src.hotbar import Hotbar
 
 
 def game_mouse_pos(scale, offset_x, offset_y):
@@ -38,9 +39,11 @@ def in_reach(player, col, row):
 
 
 def can_break(world, player, col, row):
+    block = world.block_at(col, row)
     return (in_world(world, col, row)
             and in_reach(player, col, row)
-            and world.block_at(col, row) != AIR)
+            and block != AIR
+            and block not in UNBREAKABLE)
 
 
 def can_place(world, player, col, row):
@@ -59,6 +62,16 @@ def draw_tile_outline(surface, camera, col, row, colour):
     y = row * TILE_SIZE - camera.y
     rect = pygame.Rect(x, y, TILE_SIZE, TILE_SIZE)
     pygame.draw.rect(surface, colour, rect, 2)
+
+
+def draw_world_border(surface, camera, world):
+    # Red tint over the edge columns so the end of the world is obvious
+    edge = pygame.Surface((TILE_SIZE, SCREEN_HEIGHT), pygame.SRCALPHA)
+    edge.fill((255, 40, 40, 70))
+    for world_x in (0, world.width - TILE_SIZE):
+        x = world_x - camera.x
+        if -TILE_SIZE < x < SCREEN_WIDTH:
+            surface.blit(edge, (x, 0))
 
 
 def fit_to_window(window_width, window_height):
@@ -81,12 +94,14 @@ def main():
     window = pygame.display.set_mode((window_width, window_height), pygame.RESIZABLE)
     pygame.display.set_caption(TITLE)
     clock = pygame.time.Clock()
+    # hotbar = Hotbar()
 
     # Everything is drawn onto this fixed-size surface. It never changes
     # size, so the game always looks the same no matter the window size.
     game_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
 
     world = World()
+    print("World seed:", world.seed)
     # Camera stays at SCREEN_WIDTH x SCREEN_HEIGHT because that is the
     # size of game_surface. Do NOT resize it when the window changes.
     camera = Camera(world.width, world.height)
@@ -121,10 +136,12 @@ def main():
 
         player.update(world)
         camera.update(player.rect)
+        # hotbar.switch()
 
         # 1. Draw the game at its normal size onto game_surface
         game_surface.fill(SKY_COLOR)
         world.draw(game_surface, camera)
+        draw_world_border(game_surface, camera, world)
         player.draw(game_surface, camera)
 
         mouse_pos = game_mouse_pos(scale, offset_x, offset_y)

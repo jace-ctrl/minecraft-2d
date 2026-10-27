@@ -4,21 +4,8 @@ SCREEN_HEIGHT = 720
 FPS = 60
 TITLE = "Jaycraft"
 
-# WORLD GENERATION
-WORLD_SEED = None
-BIOME_MIN_LENGTH = 30
-BIOME_MAX_LENGTH = 100
-BIOME_BLEND = 12
-FILL_DEPTH = 4
-CAVE_DEPTH = 40
-CAVE_MIN_LENGTH = 20
-
 # TILES
 TILE_SIZE = 32
-
-# WORLD (size in tiles)
-WORLD_COLS = 500
-WORLD_ROWS = 60
 
 # BLOCK IDS
 AIR = 0
@@ -28,12 +15,13 @@ STONE = 3
 SAND = 4
 WOOD = 5
 TORCH = 6
+BEDROCK = 7
 
 # Blocks you can walk through (and that light passes through)
-NON_SOLID = {TORCH}
+NON_SOLID = {TORCH, WOOD}
 
 # Blocks you can pick with the number keys (1 = first, 2 = second, ...)
-PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH]
+PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH, BEDROCK]
 BLOCK_NAMES = {
     GRASS: "Grass",
     DIRT: "Dirt",
@@ -41,6 +29,7 @@ BLOCK_NAMES = {
     SAND: "Sand",
     WOOD: "Wood",
     TORCH: "Torch",
+    BEDROCK: "Bedrock",
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -51,6 +40,7 @@ BLOCK_TEXTURES = {
     SAND: "sand",
     WOOD: "wood",
     TORCH: "torch",
+    BEDROCK: "bedrock",
 }
 
 # LIGHTING
@@ -76,6 +66,7 @@ BLOCK_COLORS = {
     SAND: (237, 216, 179),
     WOOD: (110, 80, 45),
     TORCH: (255, 200, 60),
+    BEDROCK: (0, 0, 0),
 }
 
 # BIOME SETTINGS
@@ -85,14 +76,33 @@ BIOMES = {
     "desert": {"top": SAND,  "fill": SAND,  "base": 22, "amp": 1},
     "mountains": {"top": STONE, "fill": STONE, "base": 10, "amp": 9},
 }
-# BIOME_LENGTH = random.randint(20, 100)
-# BIOME_HEIGHT = 60
 
+# WORLD GENERATION
+WORLD_COLS = 500
+WORLD_ROWS = 60
+WORLD_SEED = None
+BIOME_MIN_LENGTH = 30
+BIOME_MAX_LENGTH = 100
+BIOME_BLEND = 12
+FILL_DEPTH = 4
+CAVE_COUNT = 40
+CAVE_MIN_LENGTH = 20
+CAVE_MAX_LENGTH = 80
+CAVE_MIN_DEPTH = 6
+TREE_CHANCE = 0.08
+
+# WORLD BORDER
+BEDROCK_ROWS = 2
+BORDER_WALL = True
+UNBREAKABLE = {BEDROCK}
 
 # PLAYER
 PLAYER_WIDTH = 32
 PLAYER_HEIGHT = 60
 PLAYER_SPEED = 5
+# Crouching: how tall you are and how fast you move while holding Shift / S
+CROUCH_HEIGHT = PLAYER_HEIGHT // 2
+CROUCH_SPEED = 2
 PLAYER_COLOR = (60, 90, 200)
 GRAVITY = 0.5
 JUMP_SPEED = 7
