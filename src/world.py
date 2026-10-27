@@ -1,6 +1,7 @@
 import random
 from collections import deque
 import pygame
+from player import (y, x)
 
 from settings import (
     TILE_SIZE, WORLD_COLS, WORLD_ROWS,
@@ -8,7 +9,7 @@ from settings import (
     WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH,
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE,
     BEDROCK_ROWS, BORDER_WALL,
-    MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES,
+    MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, 
 )
 
 
@@ -31,7 +32,6 @@ def make_shades():
         surface.fill((0, 0, 0, alpha))
         shades.append(surface)
     return shades
-
 
 class World:
     def __init__(self, seed=WORLD_SEED):
@@ -261,6 +261,8 @@ class World:
                 if new_level > self.light[r][c]:
                     self.light[r][c] = new_level
                     queue.append((c, r))
+        # Step 5: Apply the light level to the player
+        
 
     # ---------- drawing ----------
 
