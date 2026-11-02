@@ -16,12 +16,15 @@ SAND = 4
 WOOD = 5
 TORCH = 6
 BEDROCK = 7
+IRON = 8
+COAL = 9
+
 
 # Blocks you can walk through (and that light passes through)
 NON_SOLID = {TORCH, WOOD}
 
 # Blocks you can pick with the number keys (1 = first, 2 = second, ...)
-PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH, BEDROCK]
+PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH, BEDROCK, IRON, COAL]
 BLOCK_NAMES = {
     GRASS: "Grass",
     DIRT: "Dirt",
@@ -30,6 +33,8 @@ BLOCK_NAMES = {
     WOOD: "Wood",
     TORCH: "Torch",
     BEDROCK: "Bedrock",
+    IRON: "Iron",
+    COAL: "Coal",
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -41,6 +46,14 @@ BLOCK_TEXTURES = {
     WOOD: "wood",
     TORCH: "torch",
     BEDROCK: "bedrock",
+    IRON: "wood",
+    COAL: "sand",
+}
+
+# List of ores to pull from for population
+ORES = {
+    IRON: 40,
+    COAL: 60,
 }
 
 # LIGHTING

@@ -1,5 +1,5 @@
 from settings import AIR, GRASS
-
+from src.slot import Slot
 class Inventory:
     def __init__(self):
         self.inventory = [

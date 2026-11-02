@@ -3,12 +3,12 @@ import pygame
 
 from settings import (
     SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
-    OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, GRASS, REACH,
+    OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH,
 )
+from src.hotbar import Hotbar
 from src.world import World
 from src.player import Player
 from src.camera import Camera
-# from src.hotbar import Hotbar
 
 
 def game_mouse_pos(scale, offset_x, offset_y):
@@ -94,13 +94,13 @@ def main():
     window = pygame.display.set_mode((window_width, window_height), pygame.RESIZABLE)
     pygame.display.set_caption(TITLE)
     clock = pygame.time.Clock()
-    # hotbar = Hotbar()
 
     # Everything is drawn onto this fixed-size surface. It never changes
     # size, so the game always looks the same no matter the window size.
     game_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
 
     world = World()
+    hotbar = Hotbar(world.textures)
     print("World seed:", world.seed)
     # Camera stays at SCREEN_WIDTH x SCREEN_HEIGHT because that is the
     # size of game_surface. Do NOT resize it when the window changes.
@@ -126,23 +126,30 @@ def main():
                 scale, scaled_width, scaled_height, offset_x, offset_y = fit_to_window(
                     window_width, window_height)
 
+            elif event.type == pygame.KEYDOWN:
+                # Number keys 1-9 pick a hotbar slot (0-8)
+                if pygame.K_1 <= event.key <= pygame.K_9:
+                    hotbar.select(event.key - pygame.K_1)
+
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
                 col, row = hovered_tile(camera, mouse_pos)
                 if event.button == 1 and can_break(world, player, col, row):
                     world.set_block(col, row, AIR)
                 elif event.button == 3 and can_place(world, player, col, row):
-                    world.set_block(col, row, GRASS)
+                    block = hotbar.selected_block()
+                    if block != AIR:
+                        world.set_block(col, row, block)
 
         player.update(world)
         camera.update(player.rect)
-        # hotbar.switch()
 
         # 1. Draw the game at its normal size onto game_surface
         game_surface.fill(SKY_COLOR)
         world.draw(game_surface, camera)
         draw_world_border(game_surface, camera, world)
         player.draw(game_surface, camera)
+        hotbar.draw(game_surface)
 
         mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
         col, row = hovered_tile(camera, mouse_pos)

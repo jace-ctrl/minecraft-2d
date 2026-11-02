@@ -1,7 +1,6 @@
 import random
 from collections import deque
 import pygame
-from player import (y, x)
 
 from settings import (
     TILE_SIZE, WORLD_COLS, WORLD_ROWS,
@@ -9,7 +8,7 @@ from settings import (
     WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH,
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE,
     BEDROCK_ROWS, BORDER_WALL,
-    MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, 
+    MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL,
 )
 
 
@@ -74,6 +73,7 @@ class World:
 
         self.carve_caves(grid)
         self.plant_trees(grid, column_biome)
+        self.population(grid)
         return grid
 
     def pick_biomes(self):
@@ -160,6 +160,25 @@ class World:
             for row in range(top - self.rng.randint(3, 5), top):
                 if row >= 0:
                     grid[row][col] = WOOD
+    
+    def population(self, grid):
+        ores = list(ORES.keys())
+        weights = list(ORES.values())
+
+        def is_air(row, col):
+            if row < 0 or row >= self.rows or col < 0 or col >= self.cols:
+                return False
+            return grid[row][col] == AIR
+
+        for row in range(self.rows):
+            for col in range(self.cols):
+                if grid[row][col] != STONE:
+                    continue
+                exposed = (is_air(row + 1, col) or is_air(row - 1, col)
+                           or is_air(row, col + 1) or is_air(row, col - 1))
+                chance = 5 if exposed else 2
+                if self.rng.randint(0, 100) <= chance:
+                    grid[row][col] = self.rng.choices(ores, weights)[0]            
 
     def add_border_walls(self, grid):
         if not BORDER_WALL:
@@ -261,9 +280,11 @@ class World:
                 if new_level > self.light[r][c]:
                     self.light[r][c] = new_level
                     queue.append((c, r))
-        # Step 5: Apply the light level to the player
-        
-
+    def light_at(self, x, y):
+        if x < 0 or x >=  self.cols or y < 0 or y >= self.rows:
+            return MAX_LIGHT
+        return self.light[y][x]
+ 
     # ---------- drawing ----------
 
     def draw(self, screen, camera):

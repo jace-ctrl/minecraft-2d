@@ -3,7 +3,7 @@ import pygame
 from settings import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
     CROUCH_HEIGHT, CROUCH_SPEED,
-    GRAVITY, JUMP_SPEED, MAX_FALL_SPEED,
+    GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE,
 )
 
 
@@ -16,6 +16,9 @@ class Player:
         self.vel_y = 0
         self.on_ground = False
         self.crouching = False
+        # How bright the tile the player stands in is (0..MAX_LIGHT).
+        # update() refreshes it from the world; draw() uses it to darken the sprite.
+        self.light_level = MAX_LIGHT
 
         # convert_alpha keeps the see-through pixels around the player
         image = pygame.image.load("public/textures/player.png").convert_alpha()
@@ -32,6 +35,7 @@ class Player:
         self.crouch_left = pygame.transform.flip(crouched, True, False)
 
         self.facing_right = True
+        self.health = 20
 
     def set_height(self, new_height):
         # Change how tall the hitbox is while keeping the feet in the same spot
@@ -46,6 +50,9 @@ class Player:
         test.height = PLAYER_HEIGHT
         test.midbottom = self.rect.midbottom
         return len(world.solid_tiles_touching(test)) == 0
+
+    def hurt(self, dmg):
+        self.health -= dmg
 
     def update(self, world):
         keys = pygame.key.get_pressed()
@@ -101,9 +108,21 @@ class Player:
                 self.rect.top = tile.bottom
             self.vel_y = 0
 
+        # Remember how bright it is where the player is standing.
+        # world.light is indexed by tile, so convert pixels -> tile first.
+        col = int(self.rect.centerx // TILE_SIZE)
+        row = int(self.rect.centery // TILE_SIZE)
+        self.light_level = world.light_at(col, row)
+
     def draw(self, screen, camera):
         if self.crouching:
             image = self.crouch_right if self.facing_right else self.crouch_left
         else:
             image = self.stand_right if self.facing_right else self.stand_left
+        if self.light_level < MAX_LIGHT:
+            # Darken a copy of the sprite. Multiplying the colours by a grey
+            # keeps the see-through pixels see-through, unlike a black square.
+            shade = int(255 * self.light_level / MAX_LIGHT)
+            image = image.copy()
+            image.fill((shade, shade, shade, 255), special_flags=pygame.BLEND_RGBA_MULT)
         screen.blit(image, self.rect.move(-camera.x, -camera.y))
