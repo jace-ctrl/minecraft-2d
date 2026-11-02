@@ -1,5 +1,6 @@
 import pygame
 
+
 from settings import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
     CROUCH_HEIGHT, CROUCH_SPEED,

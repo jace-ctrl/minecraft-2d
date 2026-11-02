@@ -72,7 +72,7 @@ def draw_world_border(surface, camera, world):
         x = world_x - camera.x
         if -TILE_SIZE < x < SCREEN_WIDTH:
             surface.blit(edge, (x, 0))
-
+            
 
 def fit_to_window(window_width, window_height):
     # Work out how much to scale the 1280x720 game surface so it fits
