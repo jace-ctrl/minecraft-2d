@@ -1,0 +1,44 @@
+{
+  "idle": {
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "walk": {
+    "frames": 8,
+    "fps": 10,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "jump": {
+    "frames": 4,
+    "fps": 10,
+    "loop": false,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "fall": {
+    "frames": 4,
+    "fps": 8,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "attack": {
+    "frames": 6,
+    "fps": 15,
+    "loop": false,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "mine": {
+    "frames": 6,
+    "fps": 12,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  }
+}

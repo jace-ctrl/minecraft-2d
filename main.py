@@ -134,8 +134,15 @@ def main():
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
                 col, row = hovered_tile(camera, mouse_pos)
-                if event.button == 1 and can_break(world, player, col, row):
-                    world.set_block(col, row, AIR)
+                tile_center_x = col * TILE_SIZE + TILE_SIZE // 2
+                if event.button == 1:
+                    # Left click always swings the arm: the mining swing if
+                    # it breaks a block, otherwise a punch
+                    if can_break(world, player, col, row):
+                        world.set_block(col, row, AIR)
+                        player.swing("mine", tile_center_x)
+                    else:
+                        player.swing("attack", tile_center_x)
                 elif event.button == 3 and can_place(world, player, col, row):
                     block = hotbar.selected_block()
                     if block != AIR:

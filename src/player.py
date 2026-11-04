@@ -1,10 +1,11 @@
+import json
 import pygame
 
 
 from settings import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
     CROUCH_HEIGHT, CROUCH_SPEED,
-    GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE,
+    GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
 )
 
 
@@ -21,19 +22,25 @@ class Player:
         # update() refreshes it from the world; draw() uses it to darken the sprite.
         self.light_level = MAX_LIGHT
 
-        # convert_alpha keeps the see-through pixels around the player
-        image = pygame.image.load("public/textures/player.png").convert_alpha()
-
-        # Normal (standing) sprite, drawn facing right; flip it once now so
-        # we don't flip every frame
-        standing = pygame.transform.scale(image, (PLAYER_WIDTH, PLAYER_HEIGHT))
-        self.stand_right = standing
-        self.stand_left = pygame.transform.flip(standing, True, False)
-
-        # Crouching sprite: same width, squished down to CROUCH_HEIGHT
-        crouched = pygame.transform.scale(image, (PLAYER_WIDTH, CROUCH_HEIGHT))
-        self.crouch_right = crouched
-        self.crouch_left = pygame.transform.flip(crouched, True, False)
+        # Animations made in Blender (art/player.blend). Each sheet is one row
+        # of frames facing right; anims.json says how many frames, how fast,
+        # and whether it loops.
+        with open("public/textures/player/anims.json") as f:
+            self.anim_info = json.load(f)
+        # self.frames["walk"][True] = right-facing walk frames, [False] = left
+        self.frames = {}
+        for name, info in self.anim_info.items():
+            # convert_alpha keeps the see-through pixels around the player
+            sheet = pygame.image.load(f"public/textures/player/{name}_right.png").convert_alpha()
+            w, h = info["frame_width"], info["frame_height"]
+            right = [sheet.subsurface((i * w, 0, w, h)) for i in range(info["frames"])]
+            # Flip each frame on its own (flipping the whole sheet would play it backwards)
+            left = [pygame.transform.flip(frame, True, False) for frame in right]
+            self.frames[name] = {True: right, False: left}
+        self.anim = "idle"
+        self.anim_time = 0       # game frames since the current animation started
+        self.swinging = None     # "attack" or "mine" while an arm swing is playing
+        self.moving = False
 
         self.facing_right = True
         self.health = 20
@@ -82,6 +89,7 @@ class Player:
             self.facing_right = True
         elif dx < 0:
             self.facing_right = False
+        self.moving = dx != 0
 
         # No jumping while crouched
         jump = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP]
@@ -115,15 +123,66 @@ class Player:
         row = int(self.rect.centery // TILE_SIZE)
         self.light_level = world.light_at(col, row)
 
-    def draw(self, screen, camera):
-        if self.crouching:
-            image = self.crouch_right if self.facing_right else self.crouch_left
+        self.update_animation()
+
+    def swing(self, name, target_x):
+        # Play the punch ("attack") or block-breaking ("mine") swing once,
+        # turned toward the x position that was clicked
+        self.facing_right = target_x >= self.rect.centerx
+        self.swinging = name
+        self.anim = name
+        self.anim_time = 0
+
+    def anim_frame_number(self):
+        # How many animation frames have gone by (the game runs at FPS,
+        # each animation has its own slower fps)
+        return self.anim_time * self.anim_info[self.anim]["fps"] // FPS
+
+    def update_animation(self):
+        # A swing that has shown all its frames is finished
+        if self.swinging and self.anim_frame_number() >= self.anim_info[self.swinging]["frames"]:
+            self.swinging = None
+
+        # Pick which animation should be playing right now
+        if self.swinging:
+            name = self.swinging
+        elif not self.on_ground:
+            name = "jump" if self.vel_y < 0 else "fall"
+        elif self.moving:
+            name = "walk"
         else:
-            image = self.stand_right if self.facing_right else self.stand_left
+            name = "idle"
+
+        # Start a new animation from its first frame, otherwise keep going
+        if name != self.anim:
+            self.anim = name
+            self.anim_time = 0
+        else:
+            self.anim_time += 1
+
+    def current_frame(self):
+        info = self.anim_info[self.anim]
+        index = self.anim_frame_number()
+        if info["loop"]:
+            index %= info["frames"]
+        else:
+            # Animations that don't loop (like jump) stay on their last frame
+            index = min(index, info["frames"] - 1)
+        return self.frames[self.anim][self.facing_right][index]
+
+    def draw(self, screen, camera):
+        image = self.current_frame()
+        if self.crouching:
+            # There's no crouch animation, so squish the frame down to crouch height
+            w, h = image.get_size()
+            image = pygame.transform.scale(image, (w, h * CROUCH_HEIGHT // PLAYER_HEIGHT))
         if self.light_level < MAX_LIGHT:
             # Darken a copy of the sprite. Multiplying the colours by a grey
             # keeps the see-through pixels see-through, unlike a black square.
             shade = int(255 * self.light_level / MAX_LIGHT)
             image = image.copy()
             image.fill((shade, shade, shade, 255), special_flags=pygame.BLEND_RGBA_MULT)
-        screen.blit(image, self.rect.move(-camera.x, -camera.y))
+        # Frames are wider than the hitbox (room for swinging arms), so
+        # line up the feet instead of the top-left corner
+        spot = image.get_rect(midbottom=self.rect.midbottom)
+        screen.blit(image, spot.move(-camera.x, -camera.y))
