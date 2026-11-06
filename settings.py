@@ -20,10 +20,11 @@ IRON = 8
 COAL = 9
 DIAMOND = 10
 LEAVES = 11
+WATER = 12
 
 
 # Blocks you can walk through (and that light passes through)
-NON_SOLID = {TORCH, WOOD, LEAVES}
+NON_SOLID = {TORCH, WOOD, LEAVES, WATER}
 
 # Blocks you can pick with the number keys (1 = first, 2 = second, ...)
 PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH, BEDROCK, IRON, COAL]
@@ -54,6 +55,7 @@ BLOCK_TEXTURES = {
     COAL: "coal",
     DIAMOND: "diamond",
     LEAVES: "leaves",
+    WATER: "water",
 }
 
 # List of ores to pull from for population
@@ -95,6 +97,8 @@ BIOMES = {
     "plains": {"top": GRASS, "fill": DIRT,  "base": 20, "amp": 4},
     "desert": {"top": SAND,  "fill": SAND,  "base": 22, "amp": 1},
     "mountains": {"top": STONE, "fill": STONE, "base": 10, "amp": 9},
+    "ocean": {"top": WATER, "fill": WATER, "base": 10, "amp": 10},
+
 }
 
 # WORLD GENERATION

@@ -51,7 +51,7 @@ class Mob:
         self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
         # Move sideways, then push back out of any block we ended up inside
         if random.randint(1,20) == 1:
-            dx = random.randint(-5 * TILE_SIZE,5 * TILE_SIZE)
+            dx = random.randint(-1 * TILE_SIZE, 1 * TILE_SIZE)
             self.rect.x += dx
             for tile in world.solid_tiles_touching(self.rect):
                 if dx > 0:
@@ -76,6 +76,16 @@ class Mob:
                         elif self.vel_y < 0:
                             self.rect.top = tile.bottom
                         self.vel_y = 0
+            if len(world.solid_tiles_touching(self.rect)) == 0:
+                self.rect.y += self.vel_y
+                self.on_ground = False
+                for tile in world.solid_tiles_touching(self.rect):
+                    if self.vel_y > 0:
+                        self.rect.bottom = tile.top
+                        self.on_ground = True
+                    elif self.vel_y < 0:
+                        self.rect.top = tile.bottom
+                    self.vel_y = 0
         
 
         
