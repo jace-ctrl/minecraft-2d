@@ -7,7 +7,7 @@ from settings import (
     AIR, GRASS, STONE, WOOD, BEDROCK, NON_SOLID, BLOCK_TEXTURES, BIOMES,
     WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH,
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE,
-    BEDROCK_ROWS, BORDER_WALL,
+    BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL,
 )
 
@@ -16,7 +16,7 @@ def load_textures():
     textures = {}
     for block, name in BLOCK_TEXTURES.items():
         # convert_alpha keeps the see-through parts of the torch
-        image = pygame.image.load(f"public/textures/{name}.png").convert_alpha()
+        image = pygame.image.load(f"public/textures/blocks/{name}.png").convert_alpha()
         textures[block] = pygame.transform.scale(image, (TILE_SIZE, TILE_SIZE))
     return textures
 
@@ -149,7 +149,7 @@ class World:
 
     def plant_trees(self, grid, column_biome):
         spawn_col = self.cols // 2
-        for col in range(2, self.cols - 2):
+        for col in range(2, self.cols - 2, 2):
             if BIOMES[column_biome[col]]["top"] != GRASS:
                 continue
             if abs(col - spawn_col) < 3:          # keep the spawn clear
@@ -157,9 +157,17 @@ class World:
             if self.rng.random() > TREE_CHANCE:
                 continue
             top = self.heights[col]
-            for row in range(top - self.rng.randint(3, 5), top):
+            height = self.rng.randint(3, 5)
+            for row in range(top - height, top):
                 if row >= 0:
                     grid[row][col] = WOOD
+            randy = self.rng.randint(0,2)
+            for j in range(1,3):    
+                for i in range(-2,3):
+                    grid[top - height - j + randy][col + i] = LEAVES
+            for j in range(3,5):    
+                for i in range(-1,2):
+                    grid[top - height - j + randy][col + i] = LEAVES
     
     def population(self, grid):
         ores = list(ORES.keys())

@@ -21,7 +21,7 @@ class Hotbar:
         self.slots = (PLACEABLE + [AIR] * 9)[:9]
         self.selected = 0
 
-        image = pygame.image.load("public/textures/hotbar.png").convert_alpha()
+        image = pygame.image.load("public/textures/ui/hotbar.png").convert_alpha()
         w, h = image.get_size()
         self.image = pygame.transform.scale(image, (w * SCALE, h * SCALE))
 

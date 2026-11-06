@@ -1,15 +1,17 @@
 import math
 import pygame
+import random
 
 from settings import (
-    SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
-    OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH,
+    MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
+    OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE
 )
+from src.inventory import Inventory
 from src.hotbar import Hotbar
 from src.world import World
 from src.player import Player
 from src.camera import Camera
-
+from src.mob import Mob
 
 def game_mouse_pos(scale, offset_x, offset_y):
     # Convert the real mouse position (window pixels) into game-surface
@@ -101,6 +103,7 @@ def main():
 
     world = World()
     hotbar = Hotbar(world.textures)
+    inventory = Inventory(world.textures, hotbar)
     print("World seed:", world.seed)
     # Camera stays at SCREEN_WIDTH x SCREEN_HEIGHT because that is the
     # size of game_surface. Do NOT resize it when the window changes.
@@ -110,7 +113,7 @@ def main():
     spawn_x = spawn_col * TILE_SIZE + TILE_SIZE // 2
     spawn_y = world.surface_row(spawn_col) * TILE_SIZE
     player = Player(spawn_x, spawn_y)
-
+    mobs = []
     scale, scaled_width, scaled_height, offset_x, offset_y = fit_to_window(
         window_width, window_height)
 
@@ -130,8 +133,13 @@ def main():
                 # Number keys 1-9 pick a hotbar slot (0-8)
                 if pygame.K_1 <= event.key <= pygame.K_9:
                     hotbar.select(event.key - pygame.K_1)
+                if event.key == pygame.K_e:
+                    inventory.open = not inventory.open
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
+                if inventory.open:
+                    inventory.click(game_mouse_pos(scale, offset_x, offset_y))
+                    continue
                 mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
                 col, row = hovered_tile(camera, mouse_pos)
                 tile_center_x = col * TILE_SIZE + TILE_SIZE // 2
@@ -150,13 +158,28 @@ def main():
 
         player.update(world)
         camera.update(player.rect)
+        randy = random.randint(0,1000)
+        if randy <= SPAWN_CHANCE and len(mobs) < MOB_CAP:
+            dir = random.randint(0,1)
+            randx = random.randint(10 * TILE_SIZE,20 * TILE_SIZE)
+            if dir == 0:
+                mobs.append(Mob(player.rect.midbottom[0] - randx, player.rect.midbottom[1]))
+            else:
+                mobs.append(Mob(player.rect.midbottom[0] + randx, player.rect.midbottom[1]))
+        for i in mobs:
+            i.update(world)
+            
 
         # 1. Draw the game at its normal size onto game_surface
         game_surface.fill(SKY_COLOR)
         world.draw(game_surface, camera)
         draw_world_border(game_surface, camera, world)
         player.draw(game_surface, camera)
+        for mob in mobs:
+            mob.draw(game_surface, camera)
         hotbar.draw(game_surface)
+        if inventory.open:
+            inventory.draw(game_surface, game_mouse_pos(scale, offset_x, offset_y))
 
         mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
         col, row = hovered_tile(camera, mouse_pos)

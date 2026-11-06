@@ -97,7 +97,6 @@ class Player:
             self.vel_y = -JUMP_SPEED
 
         self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
-
         # Move sideways, then push back out of any block we ended up inside
         self.rect.x += dx
         for tile in world.solid_tiles_touching(self.rect):

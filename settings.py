@@ -18,10 +18,12 @@ TORCH = 6
 BEDROCK = 7
 IRON = 8
 COAL = 9
+DIAMOND = 10
+LEAVES = 11
 
 
 # Blocks you can walk through (and that light passes through)
-NON_SOLID = {TORCH, WOOD}
+NON_SOLID = {TORCH, WOOD, LEAVES}
 
 # Blocks you can pick with the number keys (1 = first, 2 = second, ...)
 PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH, BEDROCK, IRON, COAL]
@@ -35,6 +37,8 @@ BLOCK_NAMES = {
     BEDROCK: "Bedrock",
     IRON: "Iron",
     COAL: "Coal",
+    DIAMOND: "Diamond",
+    LEAVES: "Leaves",
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -46,14 +50,17 @@ BLOCK_TEXTURES = {
     WOOD: "wood",
     TORCH: "torch",
     BEDROCK: "bedrock",
-    IRON: "wood",
-    COAL: "sand",
+    IRON: "iron",
+    COAL: "coal",
+    DIAMOND: "diamond",
+    LEAVES: "leaves",
 }
 
 # List of ores to pull from for population
 ORES = {
     IRON: 40,
     COAL: 60,
+    DIAMOND: 20,
 }
 
 # LIGHTING
@@ -113,7 +120,6 @@ UNBREAKABLE = {BEDROCK}
 PLAYER_WIDTH = 32
 PLAYER_HEIGHT = 60
 PLAYER_SPEED = 5
-# Crouching: how tall you are and how fast you move while holding Shift / S
 CROUCH_HEIGHT = PLAYER_HEIGHT // 2
 CROUCH_SPEED = 2
 PLAYER_COLOR = (60, 90, 200)
@@ -121,3 +127,26 @@ GRAVITY = 0.5
 JUMP_SPEED = 7
 MAX_FALL_SPEED = 15
 REACH = 5 * TILE_SIZE
+
+# Mobs
+PIG = 0 
+SPAWN_CHANCE = 1
+MOB_CAP = 10
+MOB_WIDTHS = {
+    PIG: 60,
+}
+MOB_LENGTHS = {
+    PIG: 32,
+}
+MOB_SPEEDS = {
+    PIG: 4,
+}
+SPAWN_RATES = {
+    PIG: 100,
+}
+MOB_HEALTHS = {
+    PIG: 10,
+}
+MOB_TEXTURES = {
+    PIG: "pig",
+}
