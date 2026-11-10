@@ -7,7 +7,7 @@ from settings import (
     AIR, GRASS, STONE, WOOD, BEDROCK, NON_SOLID, BLOCK_TEXTURES, BIOMES,
     WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH,
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE,
-    BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND,
+    BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, HUNGER,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL,
 )
 
@@ -53,13 +53,14 @@ class World:
     # ---------- generation ----------
 
     def generate(self):
-        grid = [[AIR] * self.cols for _ in range(self.rows)]
-        column_biome = self.pick_biomes()
-        self.heights = self.build_heightmap(column_biome)
+        grid = [[HUNGER] * self.cols for _ in range(self.rows)]
+        self.column_biome = self.pick_biomes()
+        self.heights = self.build_heightmap(self.column_biome)
+        
 
         # Layers, top to bottom: top block, fill, stone, bedrock
         for col in range(self.cols):
-            biome = BIOMES[column_biome[col]]
+            biome = BIOMES[self.column_biome[col]]
             surface = self.heights[col]
             for row in range(surface, self.rows):
                 if row >= self.rows - BEDROCK_ROWS:
@@ -72,7 +73,7 @@ class World:
                     grid[row][col] = STONE
 
         self.carve_caves(grid)
-        self.plant_trees(grid, column_biome)
+        self.plant_trees(grid, self.column_biome)
         self.population(grid)
         return grid
 
@@ -120,7 +121,12 @@ class World:
             hi = min(self.cols, col + half + 1)
             avg = sum(raw[lo:hi]) / (hi - lo)
             heights.append(max(3, min(lowest_allowed, round(avg))))
+        # Flat biomes
+        for col, name in enumerate(column_biome):
+            if BIOMES[name].get("flat"):
+                heights[col] = BIOMES[name]["base"]
         return heights
+
 
     def carve_caves(self, grid):
         # Each cave is a "worm": start underground, wander, clear a blob
@@ -312,3 +318,17 @@ class World:
                 level = self.light[row][col]
                 if level < MAX_LIGHT:
                     screen.blit(self.shades[level], (x, y))
+
+    #  ---------- touching blocks ----------
+    def touching_block(self, rect, block):
+        first_col = int(rect.left // TILE_SIZE)
+        last_col = int(rect.right // TILE_SIZE)
+        first_row = int(rect.top // TILE_SIZE)
+        last_row = int(rect.bottom // TILE_SIZE)
+        for row in range(first_row, last_row + 1):
+            for col in range(first_col, last_col + 1):
+                if 0 <= row < self.rows and 0 <= col < self.cols and self.grid[row][col] == block:
+                    tile = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+                    if rect.colliderect(tile):
+                        return True
+        return False

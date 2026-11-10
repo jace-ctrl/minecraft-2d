@@ -4,7 +4,7 @@ import pygame
 
 from settings import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
-    CROUCH_HEIGHT, CROUCH_SPEED,
+    CROUCH_HEIGHT, CROUCH_SPEED, WATER, WATER_JUMP, WATER_GRAVITY,
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
 )
 
@@ -77,6 +77,13 @@ class Player:
             self.set_height(PLAYER_HEIGHT)
 
         speed = CROUCH_SPEED if self.crouching else PLAYER_SPEED
+        
+        in_water = world.touching_block(self.rect, WATER)
+        JUMP_SPEED = WATER_JUMP if in_water else 7
+        GRAVITY = WATER_GRAVITY if in_water else 0.5
+        speed = CROUCH_SPEED if (self.crouching or in_water) else PLAYER_SPEED
+
+
 
         dx = 0
         if keys[pygame.K_a] or keys[pygame.K_LEFT]:
@@ -93,8 +100,10 @@ class Player:
 
         # No jumping while crouched
         jump = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP]
-        if jump and self.on_ground and not self.crouching:
+        if jump and self.on_ground and not self.crouching and not in_water: 
             self.vel_y = -JUMP_SPEED
+        if in_water and jump and not self.crouching: 
+                    self.vel_y = -WATER_JUMP
 
         self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
         # Move sideways, then push back out of any block we ended up inside

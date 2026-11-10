@@ -97,7 +97,7 @@ BIOMES = {
     "plains": {"top": GRASS, "fill": DIRT,  "base": 20, "amp": 4},
     "desert": {"top": SAND,  "fill": SAND,  "base": 22, "amp": 1},
     "mountains": {"top": STONE, "fill": STONE, "base": 10, "amp": 9},
-    "ocean": {"top": WATER, "fill": WATER, "base": 10, "amp": 10},
+    "ocean": {"top": WATER, "fill": WATER, "base": 22, "amp": 3, "flat": True},
 
 }
 
@@ -118,7 +118,7 @@ TREE_CHANCE = 0.08
 # WORLD BORDER
 BEDROCK_ROWS = 2
 BORDER_WALL = True
-UNBREAKABLE = {BEDROCK}
+UNBREAKABLE = {BEDROCK, WATER}
 
 # PLAYER
 PLAYER_WIDTH = 32
@@ -126,6 +126,8 @@ PLAYER_HEIGHT = 60
 PLAYER_SPEED = 5
 CROUCH_HEIGHT = PLAYER_HEIGHT // 2
 CROUCH_SPEED = 2
+WATER_GRAVITY = 0.25
+WATER_JUMP = 3
 PLAYER_COLOR = (60, 90, 200)
 GRAVITY = 0.5
 JUMP_SPEED = 7
@@ -134,8 +136,8 @@ REACH = 5 * TILE_SIZE
 
 # Mobs
 PIG = 0 
-SPAWN_CHANCE = 1
 MOB_CAP = 10
+SPAWN_CHANCE = 1
 MOB_WIDTHS = {
     PIG: 60,
 }
@@ -153,4 +155,7 @@ MOB_HEALTHS = {
 }
 MOB_TEXTURES = {
     PIG: "pig",
+}
+MOB_BIOMES = {
+    PIG: [GRASS],
 }

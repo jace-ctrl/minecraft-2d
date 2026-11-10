@@ -1,18 +1,19 @@
 import json
 import pygame
 import random
+from src.world import World
 
 from settings import (
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, 
     TILE_SIZE, FPS, PIG, MOB_WIDTHS, MOB_LENGTHS, 
     MOB_SPEEDS, SPAWN_CHANCE, SPAWN_RATES, MOB_HEALTHS, 
-    MOB_TEXTURES,
+    MOB_TEXTURES, MOB_BIOMES,
 )
 #
 
 class Mob:
     num_Mobs = 0
-    def __init__(self, x, y):
+    def __init__(self, x, y, world):
         # FRect is a Rect that keeps decimals, so slow speeds like 0.5 aren't lost
         Mob.num_Mobs += 1
         randy = random.randint(1,100)
@@ -41,6 +42,11 @@ class Mob:
         feet = self.rect.midbottom
         self.rect.height = new_height
         self.rect.midbottom = feet
+
+    def can_spawn(self, world):
+        # rect is in pixels, heights/grid are indexed by tile
+        col = int(self.rect.centerx // TILE_SIZE)
+        return  world.grid[world.heights[col]][col] in MOB_BIOMES[self.type]
 
     def hurt(self, dmg):
         self.health -= dmg

@@ -4,7 +4,8 @@ import random
 
 from settings import (
     MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
-    OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE
+    OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, 
+    SAND, STONE, MOB_BIOMES, 
 )
 from src.inventory import Inventory
 from src.hotbar import Hotbar
@@ -161,11 +162,13 @@ def main():
         randy = random.randint(0,1000)
         if randy <= SPAWN_CHANCE and len(mobs) < MOB_CAP:
             dir = random.randint(0,1)
-            randx = random.randint(10 * TILE_SIZE,20 * TILE_SIZE)
-            if dir == 0:
-                mobs.append(Mob(player.rect.midbottom[0] - randx, player.rect.midbottom[1]))
-            else:
-                mobs.append(Mob(player.rect.midbottom[0] + randx, player.rect.midbottom[1]))
+            randx = random.randint(10 ,20 )
+            offset = randx if dir else -randx
+            col = int(player.rect.centerx // TILE_SIZE) + offset
+            col = max(0, min(len(world.heights) - 1, col))
+            mobs.append(Mob(col * TILE_SIZE, world.heights[col] * TILE_SIZE, world))
+            if not mobs[len(mobs) - 1].can_spawn(world):
+                del mobs[len(mobs) - 1]
         for i in mobs:
             i.update(world)
             
