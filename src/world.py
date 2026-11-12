@@ -7,7 +7,7 @@ from settings import (
     AIR, GRASS, STONE, WOOD, BEDROCK, NON_SOLID, BLOCK_TEXTURES, BIOMES,
     WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH,
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE,
-    BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, HUNGER,
+    BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL,
 )
 
@@ -53,7 +53,7 @@ class World:
     # ---------- generation ----------
 
     def generate(self):
-        grid = [[HUNGER] * self.cols for _ in range(self.rows)]
+        grid = [[AIR] * self.cols for _ in range(self.rows)]
         self.column_biome = self.pick_biomes()
         self.heights = self.build_heightmap(self.column_biome)
         

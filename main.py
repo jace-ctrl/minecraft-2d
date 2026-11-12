@@ -5,7 +5,7 @@ import random
 from settings import (
     MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
     OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, 
-    SAND, STONE, MOB_BIOMES, 
+    SAND, STONE, MOB_BIOMES, REPLACEABLE,
 )
 from src.inventory import Inventory
 from src.hotbar import Hotbar
@@ -56,7 +56,7 @@ def can_place(world, player, col, row):
     return (in_world(world, col, row)
             and has_neighbour
             and in_reach(player, col, row)
-            and world.block_at(col, row) == AIR
+            and world.block_at(col, row) == AIR or world.block_at(col, row) in REPLACEABLE
             and not player.rect.colliderect(tile))
 
 
