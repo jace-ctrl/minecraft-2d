@@ -1,3 +1,4 @@
+from collections import defaultdict
 import json
 import pygame
 
@@ -6,6 +7,7 @@ from settings import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
     CROUCH_HEIGHT, CROUCH_SPEED, WATER, WATER_JUMP, WATER_GRAVITY,
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
+    ANIMATION_PACK,
 )
 
 
@@ -26,12 +28,21 @@ class Player:
         # of frames facing right; anims.json says how many frames, how fast,
         # and whether it loops.
         with open("public/textures/player/anims.json") as f:
-            self.anim_info = json.load(f)
+            all_anims = json.load(f)
+        # The goofy pack has "<name>_goofy" sheets. Load them under the normal
+        # names ("walk", "swim", ...) so the rest of the code doesn't care.
+        suffix = "_goofy" if ANIMATION_PACK == "goofy" else ""
+        self.anim_info = {}
         # self.frames["walk"][True] = right-facing walk frames, [False] = left
         self.frames = {}
-        for name, info in self.anim_info.items():
+        for name in all_anims:
+            if name.endswith("_goofy"):
+                continue
+            # Use the pack's version if it has one, otherwise the normal one
+            sheet_name = name + suffix if name + suffix in all_anims else name
+            info = self.anim_info[name] = all_anims[sheet_name]
             # convert_alpha keeps the see-through pixels around the player
-            sheet = pygame.image.load(f"public/textures/player/{name}_right.png").convert_alpha()
+            sheet = pygame.image.load(f"public/textures/player/{sheet_name}_right.png").convert_alpha()
             w, h = info["frame_width"], info["frame_height"]
             right = [sheet.subsurface((i * w, 0, w, h)) for i in range(info["frames"])]
             # Flip each frame on its own (flipping the whole sheet would play it backwards)
@@ -41,6 +52,7 @@ class Player:
         self.anim_time = 0       # game frames since the current animation started
         self.swinging = None     # "attack" or "mine" while an arm swing is playing
         self.moving = False
+        self.in_water = False
 
         self.facing_right = True
         self.health = 20
@@ -62,8 +74,10 @@ class Player:
     def hurt(self, dmg):
         self.health -= dmg
 
-    def update(self, world):
+    def update(self, world, frozen=False):
         keys = pygame.key.get_pressed()
+        if frozen:
+            keys = defaultdict(bool)
 
         # --- Crouching ---
         want_crouch = (keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
@@ -79,6 +93,7 @@ class Player:
         speed = CROUCH_SPEED if self.crouching else PLAYER_SPEED
         
         in_water = world.touching_block(self.rect, WATER)
+        self.in_water = in_water
         JUMP_SPEED = WATER_JUMP if in_water else 7
         GRAVITY = WATER_GRAVITY if in_water else 0.5
         speed = CROUCH_SPEED if (self.crouching or in_water) else PLAYER_SPEED
@@ -154,6 +169,8 @@ class Player:
         # Pick which animation should be playing right now
         if self.swinging:
             name = self.swinging
+        elif self.in_water:
+            name = "swim"
         elif not self.on_ground:
             name = "jump" if self.vel_y < 0 else "fall"
         elif self.moving:

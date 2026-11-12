@@ -7,7 +7,7 @@ from settings import (
     AIR, GRASS, STONE, WOOD, BEDROCK, NON_SOLID, BLOCK_TEXTURES, BIOMES,
     WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH,
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE,
-    BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER,
+    BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL,
 )
 
@@ -49,6 +49,18 @@ class World:
         self.shades = make_shades()
         self.light = []
         self.compute_light()
+        # Water flow. water_level[(col, row)] is how far that water has spread
+        # sideways: 0 = source or falling, WATER_SPREAD = the furthest edge.
+        # active_water holds the water tiles that might still be able to flow.
+        self.water_level = {}
+        self.active_water = set()
+        self.water_timer = 0
+        for row in range(self.rows):
+            for col in range(self.cols):
+                if self.grid[row][col] == WATER:
+                    self.water_level[(col, row)] = 0
+                    self.active_water.add((col, row))
+
 
     # ---------- generation ----------
 
@@ -58,10 +70,11 @@ class World:
         self.heights = self.build_heightmap(self.column_biome)
         
 
-        # Layers, top to bottom: top block, fill, stone, bedrock
+        # Layers, top to bottom: top block, fill, optional sub layer, stone, bedrock
         for col in range(self.cols):
             biome = BIOMES[self.column_biome[col]]
             surface = self.heights[col]
+            sub_end = surface + FILL_DEPTH + biome.get("sub_depth", 0)
             for row in range(surface, self.rows):
                 if row >= self.rows - BEDROCK_ROWS:
                     grid[row][col] = BEDROCK
@@ -69,13 +82,17 @@ class World:
                     grid[row][col] = biome["top"]
                 elif row <= surface + FILL_DEPTH:
                     grid[row][col] = biome["fill"]
+                elif row <= sub_end:
+                    grid[row][col] = biome["sub"]
                 else:
                     grid[row][col] = STONE
 
+        self.fill_oceans(grid)
         self.carve_caves(grid)
         self.plant_trees(grid, self.column_biome)
         self.population(grid)
         return grid
+
 
     def pick_biomes(self):
         # One biome name per column. The world is a row of strips, each
@@ -126,6 +143,23 @@ class World:
             if BIOMES[name].get("flat"):
                 heights[col] = BIOMES[name]["base"]
         return heights
+
+    def fill_oceans(self, grid):
+        # Pour water from sea level down to the sea floor. Columns just
+        # outside the ocean (the blended beach slope) get water too, so
+        # the edge of the sea doesn't stop in a flat wall.
+        reach = BIOME_BLEND // 2 + 1
+        for col in range(self.cols):
+            lo = max(0, col - reach)
+            hi = min(self.cols, col + reach + 1)
+            near_ocean = any(BIOMES[self.column_biome[c]].get("water")
+                             for c in range(lo, hi))
+            if not near_ocean:
+                continue
+            for row in range(SEA_LEVEL, self.heights[col]):
+                if grid[row][col] == AIR:
+                    grid[row][col] = WATER
+
 
 
     def carve_caves(self, grid):
@@ -201,6 +235,12 @@ class World:
             grid[row][0] = BEDROCK
             grid[row][self.cols - 1] = BEDROCK
 
+#    def can_spread(row, col):
+        
+    
+#    def spread_water(row, col):
+#        if 
+
     # ---------- blocks ----------
 
     def block_at(self, col, row):
@@ -232,8 +272,64 @@ class World:
         if row < 0 or row >= self.rows:
             return
         self.grid[row][col] = block
+        if block == WATER:
+            # Placed water is a source
+            self.water_level[(col, row)] = 0
+            self.active_water.add((col, row))
+        else:
+            self.water_level.pop((col, row), None)
+        # Wake up water next to this tile, it might be able to flow now
+        self.wake_water(col, row)
         # Any change can move shadows around, so redo the light
         self.compute_light()
+
+    # ---------- water ----------
+
+    def wake_water(self, col, row):
+        for c, r in ((col, row), (col + 1, row), (col - 1, row), (col, row - 1)):
+            if self.block_at(c, r) == WATER:
+                self.water_level.setdefault((c, r), 0)
+                self.active_water.add((c, r))
+
+    def is_empty(self, col, row):
+        # Water can only flow into air inside the world
+        return (0 <= col < self.cols and 0 <= row < self.rows
+                and self.grid[row][col] == AIR)
+
+    def update_water(self):
+        # Only move water every few frames so you can watch it flow
+        self.water_timer += 1
+        if self.water_timer < WATER_FLOW_DELAY:
+            return
+        self.water_timer = 0
+
+        # Each step, every active water tile flows one block
+        current = self.active_water
+        self.active_water = set()
+        for col, row in current:
+            if self.block_at(col, row) != WATER:
+                continue
+            level = self.water_level.get((col, row), 0)
+
+            # 1. If there's air below, fall. There's no limit on falling.
+            if self.is_empty(col, row + 1):
+                self.grid[row + 1][col] = WATER
+                self.water_level[(col, row + 1)] = 0
+                self.active_water.add((col, row + 1))
+                continue
+
+            # 2. If something is below, spread left and right, up to WATER_SPREAD
+            if level >= WATER_SPREAD:
+                continue
+            for dc in (-1, 1):
+                c = col + dc
+                if self.is_empty(c, row):
+                    self.grid[row][c] = WATER
+                    self.water_level[(c, row)] = level + 1
+                    self.active_water.add((c, row))
+        # Water is in NON_SOLID, so it doesn't block light. That means
+        # we don't need to call compute_light() here.
+
 
     def solid_tiles_touching(self, rect):
         tiles = []

@@ -56,7 +56,7 @@ def can_place(world, player, col, row):
     return (in_world(world, col, row)
             and has_neighbour
             and in_reach(player, col, row)
-            and world.block_at(col, row) == AIR or world.block_at(col, row) in REPLACEABLE
+            and world.block_at(col, row) == AIR
             and not player.rect.colliderect(tile))
 
 
@@ -148,16 +148,17 @@ def main():
                     # Left click always swings the arm: the mining swing if
                     # it breaks a block, otherwise a punch
                     if can_break(world, player, col, row):
+                        inventory.add(world.block_at(col, row))
                         world.set_block(col, row, AIR)
-                        player.swing("mine", tile_center_x)
                     else:
                         player.swing("attack", tile_center_x)
                 elif event.button == 3 and can_place(world, player, col, row):
                     block = hotbar.selected_block()
                     if block != AIR:
                         world.set_block(col, row, block)
+                        hotbar.slots[hotbar.selected] = AIR
 
-        player.update(world)
+        player.update(world, inventory.open)
         camera.update(player.rect)
         randy = random.randint(0,1000)
         if randy <= SPAWN_CHANCE and len(mobs) < MOB_CAP:
@@ -171,7 +172,7 @@ def main():
                 del mobs[len(mobs) - 1]
         for i in mobs:
             i.update(world)
-            
+             
 
         # 1. Draw the game at its normal size onto game_surface
         game_surface.fill(SKY_COLOR)
@@ -180,9 +181,10 @@ def main():
         player.draw(game_surface, camera)
         for mob in mobs:
             mob.draw(game_surface, camera)
-        hotbar.draw(game_surface)
         if inventory.open:
             inventory.draw(game_surface, game_mouse_pos(scale, offset_x, offset_y))
+        else:
+            hotbar.draw(game_surface)
 
         mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
         col, row = hovered_tile(camera, mouse_pos)

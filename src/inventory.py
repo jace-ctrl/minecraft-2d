@@ -1,5 +1,5 @@
 import pygame
-from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT
+from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK
 
 SCALE = 5
 # inventory.png is 99x100. Slot insides are 9x9, 10px apart.
@@ -32,6 +32,15 @@ class Inventory:
     def get(self, index):
         return self.hotbar.slots[index] if index < 9 else self.main[index - 9]
 
+    def get_count(self, index):
+        return self.hotbar.counts[index] if index < 9 else self.main_counts[index - 9]
+
+    def set_count(self, index, count):
+        if index < 9:
+            self.hotbar.counts[index] = count
+        else:
+            self.main_counts[index - 9] = count
+
     def set(self, index, block):
         if index < 9:
             self.hotbar.slots[index] = block
@@ -44,6 +53,20 @@ class Inventory:
                 self.held, block = self.get(i), self.held
                 self.set(i, block)
                 return
+
+    def add(self, block):
+        # 1. Top up a stack of the same block that isn't full yet
+        for i in range(36):
+            if self.get(i) == block and self.get_count(i) < MAX_STACK:
+                self.set_count(i, self.get_count(i) + 1)
+                return True
+        # 2. Otherwise start a new stack in the first empty slot
+        for i in range(36):
+            if self.get(i) == AIR:
+                self.set(i, block)
+                self.set_count(i, 1)
+                return True
+        return False    #inventory full
 
     def draw(self, screen, mouse_pos):
         screen.blit(self.image, (self.x, self.y))

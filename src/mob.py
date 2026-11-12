@@ -1,6 +1,8 @@
 import json
 import pygame
 import random
+import math
+from time import sleep
 from src.world import World
 
 from settings import (
@@ -55,34 +57,30 @@ class Mob:
         speed = MOB_SPEEDS[self.type]
         dx = 0
         self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
-        # Move sideways, then push back out of any block we ended up inside
-        if random.randint(1,20) == 1:
-            dx = random.randint(-1 * TILE_SIZE, 1 * TILE_SIZE)
-            self.rect.x += dx
-            for tile in world.solid_tiles_touching(self.rect):
-                if dx > 0:
-                    self.rect.right = tile.left
-                    self.rect.y += self.vel_y
-                    self.on_ground = False
-                    for tile in world.solid_tiles_touching(self.rect):
-                        if self.vel_y > 0:
-                            self.rect.bottom = tile.top
-                            self.on_ground = True
-                        elif self.vel_y < 0:
-                            self.rect.top = tile.bottom
-                        self.vel_y = 0
-                elif dx < 0:
-                    self.rect.left = tile.right
-                    self.rect.y += self.vel_y
-                    self.on_ground = False
-                    for tile in world.solid_tiles_touching(self.rect):
-                        if self.vel_y > 0:
-                            self.rect.bottom = tile.top
-                            self.on_ground = True
-                        elif self.vel_y < 0:
-                            self.rect.top = tile.bottom
-                        self.vel_y = 0
-            if len(world.solid_tiles_touching(self.rect)) == 0:
+        if random.randint(1,100) == 1:
+            dx = random.randint(-5 * TILE_SIZE, 5 * TILE_SIZE)
+            self.move(dx, world)
+        # Remember how bright it is where the player is standing.
+        # world.light is indexed by tile, so convert pixels -> tile first.
+        col = int(self.rect.centerx // TILE_SIZE)
+        row = int(self.rect.centery // TILE_SIZE)
+        self.light_level = world.light_at(col, row)
+
+    def move(self, distance, world):
+        # Recursive function that moves the mob
+        # Varying mob speeds
+        dx = 0
+        self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
+        if math.fabs(distance) <= MOB_SPEEDS[self.type]:
+            return
+        if distance == 0:
+            return
+        dx = MOB_SPEEDS[self.type] * distance/math.fabs(distance)
+        self.rect.x += dx
+        for tile in world.solid_tiles_touching(self.rect):
+            # Push out of anyblock that the pig ends up inside
+            if dx > 0:
+                self.rect.right = tile.left
                 self.rect.y += self.vel_y
                 self.on_ground = False
                 for tile in world.solid_tiles_touching(self.rect):
@@ -92,16 +90,28 @@ class Mob:
                     elif self.vel_y < 0:
                         self.rect.top = tile.bottom
                     self.vel_y = 0
-        
-
-        
-
-        # Remember how bright it is where the player is standing.
-        # world.light is indexed by tile, so convert pixels -> tile first.
-        col = int(self.rect.centerx // TILE_SIZE)
-        row = int(self.rect.centery // TILE_SIZE)
-        self.light_level = world.light_at(col, row)
-
+            elif dx < 0:
+                self.rect.left = tile.right
+                self.rect.y += self.vel_y
+                self.on_ground = False
+                for tile in world.solid_tiles_touching(self.rect):
+                    if self.vel_y > 0:
+                        self.rect.bottom = tile.top
+                        self.on_ground = True
+                    elif self.vel_y < 0:
+                        self.rect.top = tile.bottom
+                    self.vel_y = 0
+        if len(world.solid_tiles_touching(self.rect)) == 0:
+            self.rect.y += self.vel_y
+            self.on_ground = False
+            for tile in world.solid_tiles_touching(self.rect):
+                if self.vel_y > 0:
+                    self.rect.bottom = tile.top
+                    self.on_ground = True
+                elif self.vel_y < 0:
+                    self.rect.top = tile.bottom
+                self.vel_y = 0
+        return self.move(distance - dx, world)  # dx carries the sign, so this shrinks toward 0 both ways
 
     def draw(self, screen, camera):
         image = self.image

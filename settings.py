@@ -97,11 +97,12 @@ BIOMES = {
     "plains": {"top": GRASS, "fill": DIRT,  "base": 20, "amp": 4},
     "desert": {"top": SAND,  "fill": SAND,  "base": 22, "amp": 1},
     "mountains": {"top": STONE, "fill": STONE, "base": 10, "amp": 9},
-    "ocean": {"top": WATER, "fill": WATER, "base": 22, "amp": 3, "flat": True},
-
+        "ocean": {"top": SAND, "fill": SAND, "sub": DIRT, "sub_depth": 3,
+              "base": 32, "amp": 3, "water": True},
 }
 
 # WORLD GENERATION
+SEA_LEVEL = 22
 WORLD_COLS = 500
 WORLD_ROWS = 60
 WORLD_SEED = None
@@ -121,6 +122,10 @@ BORDER_WALL = True
 UNBREAKABLE = {BEDROCK, WATER}
 REPLACEABLE = {WATER}
 
+# WATER FLOW
+WATER_SPREAD = 5
+WATER_FLOW_DELAY = 7
+
 # PLAYER
 PLAYER_WIDTH = 32
 PLAYER_HEIGHT = 60
@@ -130,10 +135,14 @@ CROUCH_SPEED = 2
 WATER_GRAVITY = 0.25
 WATER_JUMP = 3
 PLAYER_COLOR = (60, 90, 200)
+# Which set of player animations to use: "normal" or "goofy"
+# (goofy = head-spin idle, wheel legs, fish slap, headbutt mining, submarine swim...)
+ANIMATION_PACK = "goofy"
 GRAVITY = 0.5
 JUMP_SPEED = 7
 MAX_FALL_SPEED = 15
 REACH = 5 * TILE_SIZE
+MAX_STACK = 32
 
 # Mobs
 PIG = 0 

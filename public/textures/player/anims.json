@@ -40,5 +40,61 @@
     "loop": true,
     "frame_width": 64,
     "frame_height": 64
+  },
+  "swim": {
+    "frames": 8,
+    "fps": 8,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "idle_goofy": {
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "walk_goofy": {
+    "frames": 8,
+    "fps": 12,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "jump_goofy": {
+    "frames": 4,
+    "fps": 10,
+    "loop": false,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "fall_goofy": {
+    "frames": 4,
+    "fps": 8,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "attack_goofy": {
+    "frames": 6,
+    "fps": 15,
+    "loop": false,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "mine_goofy": {
+    "frames": 6,
+    "fps": 12,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
+  },
+  "swim_goofy": {
+    "frames": 8,
+    "fps": 8,
+    "loop": true,
+    "frame_width": 64,
+    "frame_height": 64
   }
 }
