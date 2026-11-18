@@ -1,11 +1,13 @@
 import math
 import pygame
 import random
+from time import sleep
 
 from settings import (
     MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
     OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, 
-    SAND, STONE, MOB_BIOMES, REPLACEABLE,
+    SAND, STONE, MOB_BIOMES, REPLACEABLE, BREAK_TIMES, DEFAULT_BREAK_TIME, TOOL_LEVELS, 
+    BLOCK_LEVELS, GOAL,
 )
 from src.inventory import Inventory
 from src.hotbar import Hotbar
@@ -41,12 +43,18 @@ def in_reach(player, col, row):
     return math.hypot(tile_cx - px, tile_cy - py) <= REACH
 
 
-def can_break(world, player, col, row):
+def can_break(world, player, hotbar, col, row):
     block = world.block_at(col, row)
+    tool_level = TOOL_LEVELS.get(hotbar.selected_block(), 0)
+    if block == GOAL:
+        return (in_world(world, col, row)
+                and in_reach(player, col, row)
+                and tool_level >= 4)
     return (in_world(world, col, row)
             and in_reach(player, col, row)
             and block != AIR
-            and block not in UNBREAKABLE)
+            and block not in UNBREAKABLE
+            and tool_level >= BLOCK_LEVELS.get(block, 0))
 
 
 def can_place(world, player, col, row):
@@ -65,6 +73,7 @@ def draw_tile_outline(surface, camera, col, row, colour):
     y = row * TILE_SIZE - camera.y
     rect = pygame.Rect(x, y, TILE_SIZE, TILE_SIZE)
     pygame.draw.rect(surface, colour, rect, 2)
+
 
 
 def draw_world_border(surface, camera, world):
@@ -117,6 +126,9 @@ def main():
     mobs = []
     scale, scaled_width, scaled_height, offset_x, offset_y = fit_to_window(
         window_width, window_height)
+    
+    mining_tile = None    # NEW: (col, row) being mined, or None
+    mining_time = 0       # NEW: frames the mouse has been held on it
 
     running = True
     while running:
@@ -135,28 +147,61 @@ def main():
                 if pygame.K_1 <= event.key <= pygame.K_9:
                     hotbar.select(event.key - pygame.K_1)
                 if event.key == pygame.K_e:
-                    inventory.open = not inventory.open
+                    inventory.toggle()
+
+            elif event.type == pygame.MOUSEWHEEL:
+                # scroll down = next slot, wraps around
+                hotbar.select((hotbar.selected - event.y) % 9)
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if inventory.open:
-                    inventory.click(game_mouse_pos(scale, offset_x, offset_y))
+                    inventory.click(game_mouse_pos(scale, offset_x, offset_y), event.button)
                     continue
+                
                 mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
                 col, row = hovered_tile(camera, mouse_pos)
                 tile_center_x = col * TILE_SIZE + TILE_SIZE // 2
                 if event.button == 1:
                     # Left click always swings the arm: the mining swing if
                     # it breaks a block, otherwise a punch
-                    if can_break(world, player, col, row):
-                        inventory.add(world.block_at(col, row))
-                        world.set_block(col, row, AIR)
+                    if can_break(world, player, hotbar, col, row):
+                        player.swing("mine", tile_center_x)
+                        if inventory.add(world.block_at(col, row)):
+                            world.set_block(col, row, AIR)
                     else:
                         player.swing("attack", tile_center_x)
                 elif event.button == 3 and can_place(world, player, col, row):
                     block = hotbar.selected_block()
                     if block != AIR:
                         world.set_block(col, row, block)
-                        hotbar.slots[hotbar.selected] = AIR
+                        hotbar.counts[hotbar.selected] -= 1
+                        if hotbar.counts[hotbar.selected] == 0:
+                            hotbar.slots[hotbar.selected] = AIR
+
+        mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
+        col, row = hovered_tile(camera, mouse_pos)
+        holding = pygame.mouse.get_pressed()[0] and not inventory.open
+
+        if holding and can_break(world, player, hotbar, col, row):
+            # Moved to a different tile? Start over.
+            if mining_tile != (col, row):
+                mining_tile = (col, row)
+                mining_time = 0
+            mining_time += 1
+
+            # Keep the arm swinging for as long as we're mining
+            if not player.swinging:
+                player.swing("mine", col * TILE_SIZE + TILE_SIZE // 2)
+
+            block = world.block_at(col, row)
+            frames_needed = BREAK_TIMES.get(block, DEFAULT_BREAK_TIME) * FPS
+            if mining_time >= frames_needed:
+                # full inventory: leave the block where it is
+                if inventory.add(block):
+                    world.set_block(col, row, AIR)
+                mining_tile = None
+        else:
+            mining_tile = None
 
         player.update(world, inventory.open)
         camera.update(player.rect)
@@ -164,15 +209,33 @@ def main():
         if randy <= SPAWN_CHANCE and len(mobs) < MOB_CAP:
             dir = random.randint(0,1)
             randx = random.randint(10 ,20 )
-            offset = randx if dir else -randx
+            offset = randx if dir == 1 else -randx
             col = int(player.rect.centerx // TILE_SIZE) + offset
             col = max(0, min(len(world.heights) - 1, col))
-            mobs.append(Mob(col * TILE_SIZE, world.heights[col] * TILE_SIZE, world))
-            if not mobs[len(mobs) - 1].can_spawn(world):
-                del mobs[len(mobs) - 1]
-        for i in mobs:
-            i.update(world)
-             
+            dark = False
+            row = world.heights[col]
+            for i in world.grid:
+                if world.light_at(col * TILE_SIZE, i) == 0:
+                    dark = True
+                    row = i
+                    break
+            if dark == True:
+                mob = Mob(col * TILE_SIZE, row, world, True)
+                if mob.can_spawn(world):
+                    #mobs.append(mob)
+                    del mob
+                else:
+                    del mob
+            else:
+                mob = Mob(col * TILE_SIZE, world.heights[col] * TILE_SIZE, world, False)
+                if mob.can_spawn(world):
+                    #mobs.append(mob)
+                    del mob
+                else:
+                    del mob
+        #for i in mobs:
+            #i.update(world, clock.tick(60)/1000)
+        world.update_water()
 
         # 1. Draw the game at its normal size onto game_surface
         game_surface.fill(SKY_COLOR)
@@ -188,11 +251,20 @@ def main():
 
         mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
         col, row = hovered_tile(camera, mouse_pos)
-        if can_break(world, player, col, row) or can_place(world, player, col, row):
+        if can_break(world, player, hotbar, col, row) or can_place(world, player, col, row):
             color = OUTLINE_COLOR
         else:
             color = BAD_OUTLINE_COLOR
         draw_tile_outline(game_surface, camera, col, row, color)
+
+        if mining_tile:                                             # NEW (this whole block)
+            m_col, m_row = mining_tile
+            block = world.block_at(m_col, m_row)
+            fraction = mining_time / (BREAK_TIMES.get(block, DEFAULT_BREAK_TIME) * FPS)
+            x = m_col * TILE_SIZE - camera.x
+            y = m_row * TILE_SIZE - camera.y
+            pygame.draw.rect(game_surface, (255, 255, 255),
+                             (x, y + TILE_SIZE - 6, int(TILE_SIZE * fraction), 4))
 
         # 2. Scale game_surface up (or down) to fit the window and show it.
         # pygame.transform.scale uses nearest-neighbour, so pixels stay crisp.

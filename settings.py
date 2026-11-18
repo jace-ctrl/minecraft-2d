@@ -21,7 +21,7 @@ COAL = 9
 DIAMOND = 10
 LEAVES = 11
 WATER = 12
-
+GOAL = 13
 
 # Blocks you can walk through (and that light passes through)
 NON_SOLID = {TORCH, WOOD, LEAVES, WATER}
@@ -40,6 +40,7 @@ BLOCK_NAMES = {
     COAL: "Coal",
     DIAMOND: "Diamond",
     LEAVES: "Leaves",
+    GOAL: "Goal"
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -56,14 +57,16 @@ BLOCK_TEXTURES = {
     DIAMOND: "diamond",
     LEAVES: "leaves",
     WATER: "water",
+    GOAL: "torch",
 }
 
 # List of ores to pull from for population
 ORES = {
     IRON: 40,
     COAL: 60,
-    DIAMOND: 20,
+    DIAMOND: 10,
 }
+DIAMOND_MIN_ROW = 45
 
 # LIGHTING
 # Light levels go from 0 (pitch black) to MAX_LIGHT (fully bright)
@@ -122,9 +125,60 @@ BORDER_WALL = True
 UNBREAKABLE = {BEDROCK, WATER}
 REPLACEABLE = {WATER}
 
+# ITEMS (not blocks; ids start at 100 so they never clash with block ids) 
+WOOD_PICKAXE = 100
+STONE_PICKAXE = 101
+IRON_PICKAXE = 102
+DIAMOND_PICKAXE = 103
+COMPASS_ARROW = 104
+COMPASS_SHELL = 105
+COMPASS_PANE = 106
+COMPASS = 107
+
+# public/textures/items/<name>.png
+ITEM_TEXTURES = {
+    WOOD_PICKAXE: "tools/pickaxe/wood_pickaxe",
+    STONE_PICKAXE: "tools/pickaxe/stone_pickaxe",
+    IRON_PICKAXE: "tools/pickaxe/iron_pickaxe",
+    DIAMOND_PICKAXE: "tools/pickaxe/diamond_pickaxe",
+}
+
+# How strong each tool is. Your fist (anything not listed) is 0.
+TOOL_LEVELS = {
+    WOOD_PICKAXE: 1,
+    STONE_PICKAXE: 2,
+    IRON_PICKAXE: 3,
+    DIAMOND_PICKAXE: 4,
+}
+
+# The tool level a block needs. Anything not listed needs 0 (fist).
+BLOCK_LEVELS = {
+    STONE: 1,
+    COAL: 1,
+    IRON: 2,
+    DIAMOND: 3,
+}
+
+# Seconds to break each block with your bare hand
+BLOCK_HARDNESS = {
+    LEAVES: 0.3, TORCH: 0, DIRT: 0.75, SAND: 0.75, GRASS: 0.9,
+    WOOD: 2.0, STONE: 4.0, COAL: 4.5, IRON: 5.0, DIAMOND: 6.0,
+}
+DEFAULT_HARDNESS = 1.0
+# Blocks a pickaxe speeds up (it won't help on dirt, wood, etc.)
+PICKAXE_BLOCKS = {STONE, COAL, IRON, DIAMOND}
+# How many times faster each pickaxe mines those blocks
+PICKAXE_SPEED = {
+    WOOD_PICKAXE: 2,
+    STONE_PICKAXE: 4,
+    IRON_PICKAXE: 6,
+    DIAMOND_PICKAXE: 8,
+    }
+
 # WATER FLOW
 WATER_SPREAD = 5
-WATER_FLOW_DELAY = 7
+WATER_MAX = 8          # level of a full "source" block (oceans)
+WATER_FLOW_DELAY = 6   # frames between flow steps (lower = faster water)
 
 # PLAYER
 PLAYER_WIDTH = 32
@@ -137,7 +191,7 @@ WATER_JUMP = 3
 PLAYER_COLOR = (60, 90, 200)
 # Which set of player animations to use: "normal" or "goofy"
 # (goofy = head-spin idle, wheel legs, fish slap, headbutt mining, submarine swim...)
-ANIMATION_PACK = "goofy"
+ANIMATION_PACK = "normal"
 GRAVITY = 0.5
 JUMP_SPEED = 7
 MAX_FALL_SPEED = 15
@@ -146,26 +200,76 @@ MAX_STACK = 32
 
 # Mobs
 PIG = 0 
+ZOMBIE = 1
 MOB_CAP = 10
 SPAWN_CHANCE = 1
 MOB_WIDTHS = {
-    PIG: 60,
+    PIG: 45,
+    ZOMBIE: 32
 }
 MOB_LENGTHS = {
     PIG: 32,
+    ZOMBIE: 60,
 }
 MOB_SPEEDS = {
     PIG: 4,
+    ZOMBIE: 4,
 }
 SPAWN_RATES = {
     PIG: 100,
+    ZOMBIE: 100,
 }
 MOB_HEALTHS = {
     PIG: 10,
+    ZOMBIE: 20,
 }
 MOB_TEXTURES = {
     PIG: "pig",
+    ZOMBIE: "pig",
 }
 MOB_BIOMES = {
     PIG: [GRASS],
+    ZOMBIE: [GRASS, SAND, STONE],
 }
+HOSTILE = {
+    ZOMBIE: 100,
+}
+
+# How many seconds each block takes to break
+BREAK_TIMES = {
+    LEAVES: 0.2,
+    TORCH: 0.1,
+    SAND: 0.5,
+    DIRT: 0.6,
+    GRASS: 0.7,
+    WOOD: 1.5,
+    STONE: 2.0,
+    COAL: 2.5,
+    IRON: 3.0,
+    DIAMOND: 4.0,
+}
+DEFAULT_BREAK_TIME = 1.0   # anything not listed above
+
+# CRAFTING
+KEY = {
+    "C": COAL,
+    "W": WOOD,
+    "I": IRON,
+    "S": STONE,
+    "D": DIAMOND,
+}
+
+RECIPES = {}
+
+def recipe(result, count, *rows):
+    RECIPES[tuple(tuple(KEY.get(letter, AIR) for letter in row) for row in rows)] = (result, count)
+
+
+recipe(TORCH, 4,
+       "C",
+       "W")
+
+recipe(COMPASS_ARROW, 1,
+       "")
+
+recipe(

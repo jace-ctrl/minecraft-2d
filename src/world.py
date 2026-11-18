@@ -5,10 +5,11 @@ import pygame
 from settings import (
     TILE_SIZE, WORLD_COLS, WORLD_ROWS,
     AIR, GRASS, STONE, WOOD, BEDROCK, NON_SOLID, BLOCK_TEXTURES, BIOMES,
-    WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH,
-    CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE,
+    WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH, DIAMOND_MIN_ROW,
+    CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE, ITEM_TEXTURES,
     BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
-    MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL,
+    MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL, 
+    WATER_MAX, GOAL
 )
 
 
@@ -18,8 +19,10 @@ def load_textures():
         # convert_alpha keeps the see-through parts of the torch
         image = pygame.image.load(f"public/textures/blocks/{name}.png").convert_alpha()
         textures[block] = pygame.transform.scale(image, (TILE_SIZE, TILE_SIZE))
+    for item, name in ITEM_TEXTURES.items():                                             # NEW
+        image = pygame.image.load(f"public/textures/items/{name}.png").convert_alpha()   # NEW
+        textures[item] = pygame.transform.scale(image, (TILE_SIZE, TILE_SIZE))           # NEW
     return textures
-
 
 def make_shades():
     # One black square per light level. Level 0 is solid black,
@@ -45,21 +48,13 @@ class World:
         self.height = self.rows * TILE_SIZE
         self.heights = []            # surface row per column, filled by generate()
         self.grid = self.generate()
+        self.setup_water()
         self.textures = load_textures()
         self.shades = make_shades()
         self.light = []
+        self.goalx = 0
+        self.goaly = 0
         self.compute_light()
-        # Water flow. water_level[(col, row)] is how far that water has spread
-        # sideways: 0 = source or falling, WATER_SPREAD = the furthest edge.
-        # active_water holds the water tiles that might still be able to flow.
-        self.water_level = {}
-        self.active_water = set()
-        self.water_timer = 0
-        for row in range(self.rows):
-            for col in range(self.cols):
-                if self.grid[row][col] == WATER:
-                    self.water_level[(col, row)] = 0
-                    self.active_water.add((col, row))
 
 
     # ---------- generation ----------
@@ -91,7 +86,16 @@ class World:
         self.carve_caves(grid)
         self.plant_trees(grid, self.column_biome)
         self.population(grid)
+        self.goalx = random.randint(0,WORLD_COLS - 1)
+        self.goaly = random.randint(0,WORLD_ROWS -1)
+        grid[self.goaly][self.goalx] = GOAL
         return grid
+
+    
+    def win(self):
+        if self.grid[self.goaly][self.goalx] != 13:
+            return True
+        return False
 
 
     def pick_biomes(self):
@@ -211,7 +215,6 @@ class World:
     
     def population(self, grid):
         ores = list(ORES.keys())
-        weights = list(ORES.values())
 
         def is_air(row, col):
             if row < 0 or row >= self.rows or col < 0 or col >= self.cols:
@@ -219,6 +222,11 @@ class World:
             return grid[row][col] == AIR
 
         for row in range(self.rows):
+            # Diamonds get a weight of 0 above the cutoff, so they are never picked there
+            weights = [
+                0 if ore == DIAMOND and row < DIAMOND_MIN_ROW else weight
+                for ore, weight in ORES.items()
+            ]
             for col in range(self.cols):
                 if grid[row][col] != STONE:
                     continue
@@ -226,7 +234,7 @@ class World:
                            or is_air(row, col + 1) or is_air(row, col - 1))
                 chance = 5 if exposed else 2
                 if self.rng.randint(0, 100) <= chance:
-                    grid[row][col] = self.rng.choices(ores, weights)[0]            
+                    grid[row][col] = self.rng.choices(ores, weights)[0]
 
     def add_border_walls(self, grid):
         if not BORDER_WALL:
@@ -272,64 +280,75 @@ class World:
         if row < 0 or row >= self.rows:
             return
         self.grid[row][col] = block
-        if block == WATER:
-            # Placed water is a source
-            self.water_level[(col, row)] = 0
-            self.active_water.add((col, row))
-        else:
-            self.water_level.pop((col, row), None)
-        # Wake up water next to this tile, it might be able to flow now
-        self.wake_water(col, row)
+        # Wake up any water next to (or above) the change so it can flow
+        for c, r in ((col - 1, row), (col + 1, row), (col, row - 1)):
+            if self.block_at(c, r) == WATER:
+                self.active_water.add((c, r))
         # Any change can move shadows around, so redo the light
         self.compute_light()
 
+    def neighbors(self, x, y):
+        return [self.grid[x - 1][y], 
+                self.grid[x + 1][y],
+                self.grid[x][y - 1],
+                self.grid[x][y + 1],
+                ]
+
     # ---------- water ----------
 
-    def wake_water(self, col, row):
-        for c, r in ((col, row), (col + 1, row), (col - 1, row), (col, row - 1)):
-            if self.block_at(c, r) == WATER:
-                self.water_level.setdefault((c, r), 0)
-                self.active_water.add((c, r))
+    def setup_water(self):
+        # water_level: 0 = no water, WATER_MAX = full source block.
+        # Flowing water gets weaker by 1 for every tile it moves sideways.
+        self.water_level = [[0] * self.cols for _ in range(self.rows)]
+        self.active_water = set()        # water tiles that might still move
+        self.water_timer = 0
+        for row in range(self.rows):
+            for col in range(self.cols):
+                if self.grid[row][col] == WATER:
+                    self.water_level[row][col] = WATER_MAX
+                    self.active_water.add((col, row))
 
-    def is_empty(self, col, row):
-        # Water can only flow into air inside the world
-        return (0 <= col < self.cols and 0 <= row < self.rows
-                and self.grid[row][col] == AIR)
+    def flow_into(self, col, row, level):
+        # Try to put water of this level in a tile. Only air can be filled,
+        # and existing water is only topped up if the new water is stronger.
+        if col < 0 or col >= self.cols or row < 0 or row >= self.rows:
+            return
+        block = self.grid[row][col]
+        if block != AIR and block != WATER:
+            return
+        if self.water_level[row][col] >= level:
+            return
+        self.grid[row][col] = WATER
+        self.water_level[row][col] = level
+        self.active_water.add((col, row))   # the new water flows next step
 
     def update_water(self):
-        # Only move water every few frames so you can watch it flow
+        # Call once per frame. Water only moves every WATER_FLOW_DELAY frames.
         self.water_timer += 1
-        if self.water_timer < WATER_FLOW_DELAY:
+        if self.water_timer < WATER_FLOW_DELAY or not self.active_water:
             return
         self.water_timer = 0
 
-        # Each step, every active water tile flows one block
-        current = self.active_water
+        todo = self.active_water
         self.active_water = set()
-        for col, row in current:
-            if self.block_at(col, row) != WATER:
+        for col, row in todo:
+            if self.grid[row][col] != WATER:
                 continue
-            level = self.water_level.get((col, row), 0)
+            level = self.water_level[row][col]
+            below = self.grid[row + 1][col] if row + 1 < self.rows else BEDROCK
 
-            # 1. If there's air below, fall. There's no limit on falling.
-            if self.is_empty(col, row + 1):
-                self.grid[row + 1][col] = WATER
-                self.water_level[(col, row + 1)] = 0
-                self.active_water.add((col, row + 1))
-                continue
+            # 1. Fall straight down if it can
+            if below == AIR or below == WATER:
+                self.flow_into(col, row + 1, WATER_MAX - 1)
+                # Falling water doesn't spread, but a source sitting on
+                # other water (the ocean) still spills out sideways
+                if below == AIR or level < WATER_MAX:
+                    continue
 
-            # 2. If something is below, spread left and right, up to WATER_SPREAD
-            if level >= WATER_SPREAD:
-                continue
-            for dc in (-1, 1):
-                c = col + dc
-                if self.is_empty(c, row):
-                    self.grid[row][c] = WATER
-                    self.water_level[(c, row)] = level + 1
-                    self.active_water.add((c, row))
-        # Water is in NON_SOLID, so it doesn't block light. That means
-        # we don't need to call compute_light() here.
-
+            # 2. Otherwise spread left and right, one level weaker
+            if level > 1:
+                self.flow_into(col - 1, row, level - 1)
+                self.flow_into(col + 1, row, level - 1)
 
     def solid_tiles_touching(self, rect):
         tiles = []
