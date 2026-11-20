@@ -1,13 +1,14 @@
 from collections import defaultdict
 import json
 import pygame
+import math
 
 
 from settings import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
     CROUCH_HEIGHT, CROUCH_SPEED, WATER, WATER_JUMP, WATER_GRAVITY,
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
-    ANIMATION_PACK,
+    ANIMATION_PACK, ARROW,
 )
 
 
@@ -23,6 +24,7 @@ class Player:
         # How bright the tile the player stands in is (0..MAX_LIGHT).
         # update() refreshes it from the world; draw() uses it to darken the sprite.
         self.light_level = MAX_LIGHT
+        self.arrow
 
         # Animations made in Blender (art/player.blend). Each sheet is one row
         # of frames facing right; anims.json says how many frames, how fast,
@@ -74,6 +76,17 @@ class Player:
     def hurt(self, dmg):
         self.health -= dmg
 
+    def compass(self, world):
+        rect = pygame.rect(TILE_SIZE, TILE_SIZE)
+        x = world.goalx - self.rect.midbottom[0]
+        rect.y = self.rect.y + 2 * TILE_SIZE
+        rect.x = self.rect.x
+        self.arrow = pygame.image.load("texture.png").convert_alpha()
+        self.arrow = pygame.transform.scale(self.arrow, (rect.width, rect.height))
+
+        
+
+
     def update(self, world, frozen=False):
         keys = pygame.key.get_pressed()
         if frozen:
@@ -82,6 +95,11 @@ class Player:
         # --- Crouching ---
         want_crouch = (keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
                        or keys[pygame.K_s] or keys[pygame.K_DOWN])
+
+        show_coords = (keys[pygame.K_p])
+
+        if show_coords:
+            print(self.rect.midbottom[0] // TILE_SIZE, ", ", -1 * self.rect.midbottom[1] // TILE_SIZE)
 
         if want_crouch and not self.crouching:
             self.crouching = True

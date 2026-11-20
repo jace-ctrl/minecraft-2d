@@ -1,4 +1,12 @@
 import math
+import os
+import sys
+
+# Run from this file's folder so relative asset paths ("public/...") and
+# imports (settings, src) work no matter where the game is launched from.
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.getcwd())
+
 import pygame
 import random
 from time import sleep
@@ -7,7 +15,7 @@ from settings import (
     MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
     OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, 
     SAND, STONE, MOB_BIOMES, REPLACEABLE, BREAK_TIMES, DEFAULT_BREAK_TIME, TOOL_LEVELS, 
-    BLOCK_LEVELS, GOAL,
+    BLOCK_LEVELS, GOAL, COMPASS,
 )
 from src.inventory import Inventory
 from src.hotbar import Hotbar
@@ -64,7 +72,7 @@ def can_place(world, player, col, row):
     return (in_world(world, col, row)
             and has_neighbour
             and in_reach(player, col, row)
-            and world.block_at(col, row) == AIR
+            and world.block_at(col, row) == AIR or world.block_at(col, row) in REPLACEABLE
             and not player.rect.colliderect(tile))
 
 
@@ -236,7 +244,8 @@ def main():
         #for i in mobs:
             #i.update(world, clock.tick(60)/1000)
         world.update_water()
-
+        if hotbar.selected_block() == COMPASS:
+            player.compass(world)
         # 1. Draw the game at its normal size onto game_surface
         game_surface.fill(SKY_COLOR)
         world.draw(game_surface, camera)

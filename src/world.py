@@ -9,7 +9,7 @@ from settings import (
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE, ITEM_TEXTURES,
     BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL, 
-    WATER_MAX, GOAL
+    WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW,
 )
 
 
@@ -89,6 +89,7 @@ class World:
         self.goalx = random.randint(0,WORLD_COLS - 1)
         self.goaly = random.randint(0,WORLD_ROWS -1)
         grid[self.goaly][self.goalx] = GOAL
+        print(self.goalx, ", ", self.goaly)
         return grid
 
     
@@ -226,7 +227,7 @@ class World:
             weights = [
                 0 if ore == DIAMOND and row < DIAMOND_MIN_ROW else weight
                 for ore, weight in ORES.items()
-            ]
+                ]
             for col in range(self.cols):
                 if grid[row][col] != STONE:
                     continue
@@ -272,7 +273,7 @@ class World:
         if row >= self.rows:
             return True
         block = self.grid[row][col]
-        return block != AIR and block not in NON_SOLID
+        return block != AIR and block not in NON_SOLID and block not in TRANSPARENT
 
     def set_block(self, col, row, block):
         if col < 0 or col >= self.cols:

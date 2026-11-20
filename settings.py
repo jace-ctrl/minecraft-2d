@@ -22,9 +22,14 @@ DIAMOND = 10
 LEAVES = 11
 WATER = 12
 GOAL = 13
+GLASS = 14
+REDSTONE = 15
+ARROW = 16
 
 # Blocks you can walk through (and that light passes through)
-NON_SOLID = {TORCH, WOOD, LEAVES, WATER}
+NON_SOLID = {TORCH, WOOD, LEAVES, WATER, GOAL, ARROW}
+
+TRANSPARENT = {GLASS}
 
 # Blocks you can pick with the number keys (1 = first, 2 = second, ...)
 PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH, BEDROCK, IRON, COAL]
@@ -40,7 +45,10 @@ BLOCK_NAMES = {
     COAL: "Coal",
     DIAMOND: "Diamond",
     LEAVES: "Leaves",
-    GOAL: "Goal"
+    GOAL: "Goal",
+    GLASS: "Glass",
+    REDSTONE: "Redstone",
+    ARROW: "Arrow",
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -57,7 +65,10 @@ BLOCK_TEXTURES = {
     DIAMOND: "diamond",
     LEAVES: "leaves",
     WATER: "water",
-    GOAL: "torch",
+    GOAL: "goal",
+    GLASS: "glass",
+    REDSTONE: "redstone",
+    ARROW: "direction",
 }
 
 # List of ores to pull from for population
@@ -65,8 +76,10 @@ ORES = {
     IRON: 40,
     COAL: 60,
     DIAMOND: 10,
+    REDSTONE: 25,
 }
 DIAMOND_MIN_ROW = 45
+REDSTONE_MIN_ROW = 25
 
 # LIGHTING
 # Light levels go from 0 (pitch black) to MAX_LIGHT (fully bright)
@@ -78,6 +91,7 @@ LIGHT_FALLOFF_SOLID = 3
 # Blocks that give off light, and how bright they are
 LIGHT_SOURCES = {
     TORCH: 14,
+    GOAL: 5,
 }
 
 # COLORS
@@ -106,7 +120,7 @@ BIOMES = {
 
 # WORLD GENERATION
 SEA_LEVEL = 22
-WORLD_COLS = 500
+WORLD_COLS = 1000
 WORLD_ROWS = 60
 WORLD_SEED = None
 BIOME_MIN_LENGTH = 30
@@ -141,6 +155,10 @@ ITEM_TEXTURES = {
     STONE_PICKAXE: "tools/pickaxe/stone_pickaxe",
     IRON_PICKAXE: "tools/pickaxe/iron_pickaxe",
     DIAMOND_PICKAXE: "tools/pickaxe/diamond_pickaxe",
+    COMPASS_ARROW: "arrow",
+    COMPASS_SHELL: "case",
+    COMPASS_PANE: "lens",
+    COMPASS: "compass"
 }
 
 # How strong each tool is. Your fist (anything not listed) is 0.
@@ -181,7 +199,7 @@ WATER_MAX = 8          # level of a full "source" block (oceans)
 WATER_FLOW_DELAY = 6   # frames between flow steps (lower = faster water)
 
 # PLAYER
-PLAYER_WIDTH = 32
+PLAYER_WIDTH = 28
 PLAYER_HEIGHT = 60
 PLAYER_SPEED = 5
 CROUCH_HEIGHT = PLAYER_HEIGHT // 2
@@ -271,5 +289,3 @@ recipe(TORCH, 4,
 
 recipe(COMPASS_ARROW, 1,
        "")
-
-recipe(

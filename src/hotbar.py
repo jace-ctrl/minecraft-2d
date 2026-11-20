@@ -1,5 +1,5 @@
 import pygame
-from settings import AIR, PLACEABLE, TILE_SIZE, SCREEN_HEIGHT, SCREEN_WIDTH, WOOD_PICKAXE, STONE_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE
+from settings import AIR, PLACEABLE, TILE_SIZE, SCREEN_HEIGHT, SCREEN_WIDTH, WOOD_PICKAXE, STONE_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, COMPASS
 
 # hotbar.png is 93x14. 9 slots, 10px apart; slot i's inside
 # starts at x=2 + 10*i, y=2 and its 9 wide 10 tall.
@@ -17,7 +17,7 @@ class Hotbar:
         self.textures = textures
 
         # 9 slots holding block ids. empty slots with air so there is always 9.
-        self.slots = [WOOD_PICKAXE, STONE_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE] + [AIR] * 5
+        self.slots = [WOOD_PICKAXE, STONE_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, COMPASS] + [AIR] * 4
         self.counts = [1, 1, 1, 1] + [0] * 5     # number of blocks in slot                    
         self.font = pygame.font.Font(None, 24)         # drawing numbers
         self.selected = 0
