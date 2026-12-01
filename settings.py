@@ -25,6 +25,8 @@ GOAL = 13
 GLASS = 14
 REDSTONE = 15
 ARROW = 16
+PLANK = 17
+CRAFTING_TABLE = 18
 
 # Blocks you can walk through (and that light passes through)
 NON_SOLID = {TORCH, WOOD, LEAVES, WATER, GOAL, ARROW}
@@ -49,6 +51,8 @@ BLOCK_NAMES = {
     GLASS: "Glass",
     REDSTONE: "Redstone",
     ARROW: "Arrow",
+    PLANK: "Plank",
+    CRAFTING_TABLE: "Crafting Table",
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -69,6 +73,8 @@ BLOCK_TEXTURES = {
     GLASS: "glass",
     REDSTONE: "redstone",
     ARROW: "direction",
+    PLANK: "woodplank",
+    CRAFTING_TABLE: "craftingTable",
 }
 
 # List of ores to pull from for population
@@ -120,7 +126,7 @@ BIOMES = {
 
 # WORLD GENERATION
 SEA_LEVEL = 22
-WORLD_COLS = 1000
+WORLD_COLS = 100
 WORLD_ROWS = 60
 WORLD_SEED = None
 BIOME_MIN_LENGTH = 30
@@ -148,6 +154,11 @@ COMPASS_ARROW = 104
 COMPASS_SHELL = 105
 COMPASS_PANE = 106
 COMPASS = 107
+STICK = 108
+WOOD_SWORD = 109
+STONE_SWORD = 110
+IRON_SWORD = 111
+DIAMOND_SWORD = 112
 
 # public/textures/items/<name>.png
 ITEM_TEXTURES = {
@@ -155,10 +166,15 @@ ITEM_TEXTURES = {
     STONE_PICKAXE: "tools/pickaxe/stone_pickaxe",
     IRON_PICKAXE: "tools/pickaxe/iron_pickaxe",
     DIAMOND_PICKAXE: "tools/pickaxe/diamond_pickaxe",
-    COMPASS_ARROW: "arrow",
-    COMPASS_SHELL: "case",
-    COMPASS_PANE: "lens",
-    COMPASS: "compass"
+    COMPASS_ARROW: "other/arrow",
+    COMPASS_SHELL: "other/case",
+    COMPASS_PANE: "other/lens",
+    COMPASS: "other/compass",
+    STICK: "other/stick",
+    WOOD_SWORD: "tools/sword/wood_sword",
+    STONE_SWORD: "tools/sword/stone_sword",
+    IRON_SWORD: "tools/sword/iron_sword",
+    DIAMOND_SWORD: "tools/sword/diamond_sword",
 }
 
 # How strong each tool is. Your fist (anything not listed) is 0.
@@ -215,6 +231,10 @@ JUMP_SPEED = 7
 MAX_FALL_SPEED = 15
 REACH = 5 * TILE_SIZE
 MAX_STACK = 32
+MAX_HEALTH = 20
+MAX_AIR = 10 * FPS
+SAFE_FALL_TILES = 3
+HURT_COOLDOWN = FPS // 2
 
 # Mobs
 PIG = 0 
@@ -269,23 +289,119 @@ BREAK_TIMES = {
 DEFAULT_BREAK_TIME = 1.0   # anything not listed above
 
 # CRAFTING
+# One character per block, so every row lines up as a grid.
+# A space means an empty slot.
 KEY = {
     "C": COAL,
     "W": WOOD,
+    "P": PLANK,
     "I": IRON,
     "S": STONE,
+    "s": SAND,
     "D": DIAMOND,
+    "A": ARROW,
+    "R": REDSTONE,
+    "|": STICK,
+    "G": GLASS,
+    "a": COMPASS_ARROW,
+    "c": COMPASS_SHELL,
+    "p": COMPASS_PANE,
 }
 
 RECIPES = {}
 
-def recipe(result, count, *rows):
-    RECIPES[tuple(tuple(KEY.get(letter, AIR) for letter in row) for row in rows)] = (result, count)
 
+def trim(rows):
+    # cut empty rows off the top and bottom, then flip the grid sideways
+    # and do it again, which cuts the empty columns and flips it back
+    for _ in range(2):
+        while rows and not any(rows[0]):
+            rows = rows[1:]
+        while rows and not any(rows[-1]):
+            rows = rows[:-1]
+        rows = list(zip(*rows))
+    return tuple(rows)
+
+
+def recipe(result, count, *rows):
+    RECIPES[trim([[KEY.get(letter, AIR) for letter in row] for row in rows])] = (result, count)
+
+recipe(WOOD_PICKAXE, 1,
+       "WWW",
+       " | ",
+       " | ")
+
+recipe(STONE_PICKAXE, 1,
+       "SSS",
+       " | ",
+       " | ")
+
+recipe(IRON_PICKAXE, 1,
+       "III",
+       " | ",
+       " | ")
+
+recipe(DIAMOND_PICKAXE, 1,
+       "DDD",
+       " | ",
+       " | ")
+
+recipe(COMPASS_PANE, 1,
+       "IGI",
+       "GGG",
+       "IGI")
+
+recipe(COMPASS, 1,
+       "p",
+       "a",
+       "c")
 
 recipe(TORCH, 4,
        "C",
        "W")
 
 recipe(COMPASS_ARROW, 1,
-       "")
+       "DDD",
+       " I ",
+       " C ")
+
+recipe(COMPASS_SHELL, 1,
+        "DID",
+        "IRI",
+        "DID")
+
+recipe(STICK, 4,
+       "P",
+       "P")
+
+recipe(PLANK, 4,
+       "W")
+
+recipe(GLASS, 2,
+       "ss",
+       "ss")
+
+recipe(CRAFTING_TABLE, 1,
+       "PP",
+       "PP")
+
+recipe(WOOD_SWORD, 1,
+       "W",
+       "W",
+       "|")
+
+recipe(STONE_SWORD, 1,
+       "S",
+       "S",
+       "|")
+       
+recipe(IRON_SWORD, 1,
+       "I",
+       "I",
+       "|")
+
+recipe(DIAMOND_SWORD, 1,
+        "D",
+        "D",
+        "|")
+

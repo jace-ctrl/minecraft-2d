@@ -8,7 +8,8 @@ from settings import (
     PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_SPEED,
     CROUCH_HEIGHT, CROUCH_SPEED, WATER, WATER_JUMP, WATER_GRAVITY,
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
-    ANIMATION_PACK, ARROW,
+    ANIMATION_PACK, ARROW, COMPASS, MAX_HEALTH, MAX_AIR, SAFE_FALL_TILES, HURT_COOLDOWN,
+    BLOCK_TEXTURES,
 )
 
 
@@ -24,7 +25,7 @@ class Player:
         # How bright the tile the player stands in is (0..MAX_LIGHT).
         # update() refreshes it from the world; draw() uses it to darken the sprite.
         self.light_level = MAX_LIGHT
-        self.arrow
+        self.arrow = None
 
         # Animations made in Blender (art/player.blend). Each sheet is one row
         # of frames facing right; anims.json says how many frames, how fast,
@@ -57,7 +58,16 @@ class Player:
         self.in_water = False
 
         self.facing_right = True
-        self.health = 20
+        self.health = MAX_HEALTH
+        self.air = MAX_AIR
+        self.hurt_timer = 0        # frames of invincibility left after a hit
+        self.fall_start_y = None   # highest point since leaving the ground
+        self.spawn = (x, y)
+        # Heart pictures for the health bar (15x15, scaled to 18x18)
+        self.heart_images = {
+            name: pygame.transform.scale(pygame.image.load(f"public/textures/ui/{name}.png").convert_alpha(), (18, 18))
+            for name in ("heart", "half_heart", "empty_heart")
+        }
 
     def set_height(self, new_height):
         # Change how tall the hitbox is while keeping the feet in the same spot
@@ -74,15 +84,29 @@ class Player:
         return len(world.solid_tiles_touching(test)) == 0
 
     def hurt(self, dmg):
-        self.health -= dmg
+        if self.hurt_timer > 0:
+            return
+        self.health = max(0, self.health - dmg)
+        self.hurt_timer = HURT_COOLDOWN
+        if self.health == 0:
+            self.respawn()
 
-    def compass(self, world):
-        rect = pygame.rect(TILE_SIZE, TILE_SIZE)
-        x = world.goalx - self.rect.midbottom[0]
+    def respawn(self):
+        self.rect.midbottom = self.spawn
+        self.vel_y = 0
+        self.health = MAX_HEALTH
+        self.air = MAX_AIR
+        self.fall_start_y = None
+
+    def compass(self, world, screen, camera):
+        rect = pygame.FRect(0, 0, TILE_SIZE, TILE_SIZE)
+        x = world.goalx * TILE_SIZE < self.rect.midbottom[0]
         rect.y = self.rect.y + 2 * TILE_SIZE
-        rect.x = self.rect.x
-        self.arrow = pygame.image.load("texture.png").convert_alpha()
+        rect.x = self.rect.midbottom[0]
+        self.arrow = pygame.image.load("public/textures/blocks/direction.png").convert_alpha()
         self.arrow = pygame.transform.scale(self.arrow, (rect.width, rect.height))
+        self.arrow = pygame.transform.flip(self.arrow, x, False)
+        screen.blit(self.arrow, rect.move(-camera.x, -camera.y - 3 * TILE_SIZE))
 
         
 
@@ -91,12 +115,16 @@ class Player:
         keys = pygame.key.get_pressed()
         if frozen:
             keys = defaultdict(bool)
+        if self.hurt_timer > 0:
+            self.hurt_timer -= 1
 
         # --- Crouching ---
         want_crouch = (keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
                        or keys[pygame.K_s] or keys[pygame.K_DOWN])
 
         show_coords = (keys[pygame.K_p])
+
+
 
         if show_coords:
             print(self.rect.midbottom[0] // TILE_SIZE, ", ", -1 * self.rect.midbottom[1] // TILE_SIZE)
@@ -112,6 +140,19 @@ class Player:
         
         in_water = world.touching_block(self.rect, WATER)
         self.in_water = in_water
+
+        # --- Drowning ---
+        head = pygame.FRect(self.rect.x, self.rect.y, self.rect.width, 8)
+        if world.touching_block(head, WATER):
+            self.air -= 1
+            if self.air <= 0:
+                self.hurt(2)
+                self.air = FPS   # next hit in 1 second
+        else:
+            self.air = MAX_AIR
+        if in_water:
+            self.fall_start_y = None
+
         JUMP_SPEED = WATER_JUMP if in_water else 7
         GRAVITY = WATER_GRAVITY if in_water else 0.5
         speed = CROUCH_SPEED if (self.crouching or in_water) else PLAYER_SPEED
@@ -147,6 +188,11 @@ class Player:
             elif dx < 0:
                 self.rect.left = tile.right
 
+        # --- Fall Damage ---
+        if not self.on_ground:
+            if self.fall_start_y is None or self.rect.bottom < self.fall_start_y:
+                self.fall_start_y = self.rect.bottom
+
         # Move up/down, then do the same
         self.rect.y += self.vel_y
         self.on_ground = False
@@ -154,6 +200,11 @@ class Player:
             if self.vel_y > 0:
                 self.rect.bottom = tile.top
                 self.on_ground = True
+                if self.fall_start_y is not None:
+                    tiles = (self.rect.bottom - self.fall_start_y) / TILE_SIZE
+                    if tiles > SAFE_FALL_TILES:
+                        self.hurt(int(tiles - SAFE_FALL_TILES))
+                    self.fall_start_y = None
             elif self.vel_y < 0:
                 self.rect.top = tile.bottom
             self.vel_y = 0
@@ -225,7 +276,30 @@ class Player:
             shade = int(255 * self.light_level / MAX_LIGHT)
             image = image.copy()
             image.fill((shade, shade, shade, 255), special_flags=pygame.BLEND_RGBA_MULT)
+        if self.hurt_timer > 0:
+            # Flash red right after taking damage
+            image = image.copy()
+            image.fill((255, 120, 120, 255), special_flags=pygame.BLEND_RGBA_MULT)
         # Frames are wider than the hitbox (room for swinging arms), so
         # line up the feet instead of the top-left corner
         spot = image.get_rect(midbottom=self.rect.midbottom)
         screen.blit(image, spot.move(-camera.x, -camera.y))
+
+
+    def draw_hud(self, screen, hotbar):
+        # Hearts sit just above the left end of the hotbar. 1 heart = 2 health.
+        y = hotbar.y - 24
+        for i in range(MAX_HEALTH // 2):
+            x = hotbar.x + i * 22
+            hp = self.health - i * 2     # how much of this heart is left
+            if hp >= 2:
+                name = "heart"
+            elif hp == 1:
+                name = "half_heart"
+            else:
+                name = "empty_heart"
+            screen.blit(self.heart_images[name], (x, y))
+        # Air bubbles above the hearts, only while underwater
+        if self.air < MAX_AIR:
+            for i in range(math.ceil(10 * self.air / MAX_AIR)):
+                pygame.draw.circle(screen, (80, 160, 255), (hotbar.x + 9 + i * 22, y - 14), 8)

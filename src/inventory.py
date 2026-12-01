@@ -1,5 +1,5 @@
 import pygame
-from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK, RECIPES
+from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK, RECIPES, trim
 
 SCALE = 5
 # inventory.png is 99x100. Slot insides are 9x9, 10px apart.
@@ -7,21 +7,11 @@ SCALE = 5
 MAIN_X, MAIN_Y, HOTBAR_Y = 5 * SCALE, 50 * SCALE, 85 * SCALE
 PITCH = 10 * SCALE
 INNER = 9 * SCALE
-# Crafting: slots 36-39 are the 2x2 grid, slot 40 is the result (take only).
-CRAFT_SLOTS = [(46, 10), (56, 10), (46, 20), (56, 20), (80, 15)]
-RESULT = 40
-
-
-def trim(rows):
-    # cut empty rows off the top and bottom, then flip the grid sideways
-    # and do it again, which cuts the empty columns and flips it back
-    for _ in range(2):
-        while rows and not any(rows[0]):
-            rows = rows[1:]
-        while rows and not any(rows[-1]):
-            rows = rows[:-1]
-        rows = list(zip(*rows))
-    return tuple(rows)
+# Crafting: slots 36-44 are a 3x3 grid (row by row), slot 45 is the result.
+# Without a crafting table only the top-left 2x2 of the grid is used.
+GRID = 36
+RESULT = 45
+SMALL_GRID = [36, 37, 39, 40]
 
 
 class Inventory:
@@ -30,74 +20,88 @@ class Inventory:
         self.hotbar = hotbar            # hotbar.slots is slots 0-8
         self.main = [AIR] * 27          # slots 9-35
         self.main_counts = [0] * 27
+        self.craft = [AIR] * 10         # slots 36-45
+        self.craft_counts = [0] * 10
         self.held = AIR                 # block on the cursor
-        self.main_counts = [0] * 27
-        self.craft = [AIR] * 5          # slots 36-40
-        self.craft_counts = [0] * 5
-        self.held_count = 0
+        self.held_count = 0             # how many of the held block
         self.open = False
-        self.held = AIR                 # block on the cursor
-        self.held_count = 0             # how many of the held block          <-- add (used in step 4)
-
+        self.table = False              # True when opened from a crafting table (3x3)
 
         image = pygame.image.load("public/textures/ui/inventory.png").convert_alpha()
         w, h = image.get_size()
         self.image = pygame.transform.scale(image, (w * SCALE, h * SCALE))
         self.x = (SCREEN_WIDTH - self.image.get_width()) // 2
         self.y = (SCREEN_HEIGHT - self.image.get_height()) // 2
+        # The 3x3 table grid is drawn in its own panel left of the inventory
+        self.table_x = self.x - 5 * PITCH - 20
+        self.table_y = self.y + 10 * SCALE
+
+    def slots(self):
+        # every slot you can see and click right now
+        grid = range(GRID, RESULT) if self.table else SMALL_GRID
+        return [*range(36), *grid, RESULT]
 
     def slot_rect(self, index):
-        if index >= 36:
-            x, y = CRAFT_SLOTS[index - 36]
-            return pygame.Rect(self.x + x * SCALE, self.y + y * SCALE, INNER, INNER)
+        if self.table and index >= GRID:
+            row, col = divmod(index - GRID, 3)
+            if index == RESULT:
+                row, col = 1, 4
+            return pygame.Rect(self.table_x + col * PITCH, self.table_y + row * PITCH, INNER, INNER)
+        if index == RESULT:
+            return pygame.Rect(self.x + 80 * SCALE, self.y + 15 * SCALE, INNER, INNER)
+        if index >= GRID:
+            row, col = divmod(index - GRID, 3)
+            return pygame.Rect(self.x + (46 + col * 10) * SCALE, self.y + (10 + row * 10) * SCALE, INNER, INNER)
         if index < 9:
             return pygame.Rect(self.x + MAIN_X + index * PITCH, self.y + HOTBAR_Y, INNER, INNER)
         row, col = divmod(index - 9, 9)
         return pygame.Rect(self.x + MAIN_X + col * PITCH, self.y + MAIN_Y + row * PITCH, INNER, INNER)
 
     def get(self, index):
-        if index >= 36:
-            return self.craft[index - 36]
+        if index >= GRID:
+            return self.craft[index - GRID]
         return self.hotbar.slots[index] if index < 9 else self.main[index - 9]
 
     def get_count(self, index):
-        if index >= 36:
-            return self.craft_counts[index - 36]
+        if index >= GRID:
+            return self.craft_counts[index - GRID]
         return self.hotbar.counts[index] if index < 9 else self.main_counts[index - 9]
 
     def set_count(self, index, count):
-        if index >= 36:
-            self.craft_counts[index - 36] = count
+        if index >= GRID:
+            self.craft_counts[index - GRID] = count
         elif index < 9:
             self.hotbar.counts[index] = count
         else:
             self.main_counts[index - 9] = count
 
     def set(self, index, block):
-        if index >= 36:
-            self.craft[index - 36] = block
+        if index >= GRID:
+            self.craft[index - GRID] = block
         elif index < 9:
             self.hotbar.slots[index] = block
         else:
             self.main[index - 9] = block
 
     def click(self, pos, button=1):
-        for i in range(36):
+        for i in self.slots():
             if self.slot_rect(i).collidepoint(pos):
-                self.held, block = self.get(i), self.held
-                self.held_count, count = self.get_count(i), self.held_count
-                self.set(i, block)
-                self.set_count(i, count)
+                if i == RESULT:
+                    self.take_result()      # the result slot is take-only
+                elif button == 1:
+                    self.left_click(i)
+                elif button == 3:
+                    self.right_click(i)
+                self.update_result()
                 return
-
 
     def update_result(self):
         # show what the grid makes (nothing if no recipe matches)
-        grid = [self.craft[0:2], self.craft[2:4]]      # top row, bottom row
-        self.craft[4], self.craft_counts[4] = RECIPES.get(trim(grid), (AIR, 0))
+        grid = [self.craft[0:3], self.craft[3:6], self.craft[6:9]]
+        self.craft[9], self.craft_counts[9] = RECIPES.get(trim(grid), (AIR, 0))
 
     def take_result(self):
-        block, count = self.craft[4], self.craft_counts[4]
+        block, count = self.craft[9], self.craft_counts[9]
         if block == AIR:
             return
         # cursor must be empty, or the same block with room left
@@ -106,7 +110,7 @@ class Inventory:
         self.held = block
         self.held_count += count
         # crafting uses up one of each ingredient
-        for i in range(36, 40):
+        for i in range(GRID, RESULT):
             if self.get(i) != AIR:
                 self.set_count(i, self.get_count(i) - 1)
                 if self.get_count(i) == 0:
@@ -144,7 +148,7 @@ class Inventory:
             if self.held_count == 0:
                 self.held = AIR
 
-    def toggle(self):
+    def toggle(self, table=False):
         if self.open:
             # put whatever is on the cursor back so it isn't hidden
             while self.held_count and self.add(self.held):
@@ -152,14 +156,15 @@ class Inventory:
             if self.held_count == 0:
                 self.held = AIR
             # same for anything left in the crafting grid
-            for i in range(36, 40):
+            for i in range(GRID, RESULT):
                 while self.get_count(i) and self.add(self.get(i)):
                     self.set_count(i, self.get_count(i) - 1)
                 if self.get_count(i) == 0:
                     self.set(i, AIR)
             self.update_result()
+        else:
+            self.table = table
         self.open = not self.open
-
 
     def add(self, block):
         # 1. Top up a stack of the same block that isn't full yet
@@ -177,7 +182,13 @@ class Inventory:
 
     def draw(self, screen, mouse_pos):
         screen.blit(self.image, (self.x, self.y))
-        for i in range(41):
+        if self.table:
+            # no art for the table yet, so draw a grey panel with slot squares
+            panel = pygame.Rect(self.table_x - 10, self.table_y - 10, 5 * PITCH + 10, 3 * PITCH + 10)
+            pygame.draw.rect(screen, (198, 198, 198), panel)
+            for i in range(GRID, RESULT + 1):
+                pygame.draw.rect(screen, (139, 139, 139), self.slot_rect(i))
+        for i in self.slots():
             self.draw_icon(screen, self.get(i), self.slot_rect(i).center, self.get_count(i))
         self.draw_icon(screen, self.held, mouse_pos, self.held_count)
 

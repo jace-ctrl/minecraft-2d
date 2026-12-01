@@ -49,6 +49,10 @@ class Mob:
         self.facing_right = True
         self.health = MOB_HEALTHS[self.type]
 
+        self.state = "idle"      # idle / wander / flee / chase
+        self.timer = 0           # frames until we pick a new thing to do
+        self.walk_dir = 1        # -1 = left, 1 = right
+
     def set_height(self, new_height):
         # Change how tall the hitbox is while keeping the feet in the same spot
         feet = self.rect.midbottom
@@ -62,21 +66,64 @@ class Mob:
 
     def hurt(self, dmg):
         self.health -= dmg
+        self.vel_y = -4              # little hop when hit
+        if not self.hostile:
+            self.state = "flee"
+            self.timer = 3 * FPS     # run for 3 seconds
 
-    def update(self, world, dt):
+    def update(self, world, player):
         speed = MOB_SPEEDS[self.type]
-        x = random.randint(-8 * TILE_SIZE,8 * TILE_SIZE)
-        y = world.heights[max(min(self.x + (x / TILE_SIZE), 499), 0)]
-        dx = x
-        dy = y - self.y
-        dist = math.hypot(dx, dy)
-        step = speed * dt
-        if dist <= step:
-            self.x, self.y = x, y
+        self.timer -= 1
+        to_player = player.rect.centerx - self.rect.centerx   # + means player is to the right
+
+        # --- decide which way to walk ---
+        if self.hostile and abs(to_player) < 10 * TILE_SIZE:
+            self.state = "chase"
+            dx = speed if to_player > 0 else -speed
+        elif self.state == "flee":
+            dx = -speed if to_player > 0 else speed           # opposite way from player
+            if self.timer <= 0:
+                self.state = "idle"
         else:
-            self.x += dx / dist * step
-            self.y += dy / dist * step
-        self.rect.midbottom = self.x,self.y
+            if self.timer <= 0:                               # bored, pick something new
+                self.state = random.choice(["idle", "wander"])
+                self.walk_dir = random.choice([-1, 1])
+                self.timer = random.randint(FPS, 4 * FPS)
+            dx = self.walk_dir * speed * 0.5 if self.state == "wander" else 0
+
+        # --- same physics as the player ---
+        self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
+
+        self.rect.x += dx
+        blocked = False
+        for tile in world.solid_tiles_touching(self.rect):
+            blocked = True
+            if dx > 0:
+                self.rect.right = tile.left
+            elif dx < 0:
+                self.rect.left = tile.right
+        if dx:
+            self.facing_right = dx > 0
+        if blocked and self.on_ground:
+            self.vel_y = -JUMP_SPEED                          # auto-hop up 1-block steps
+
+        self.rect.y += self.vel_y
+        self.on_ground = False
+        for tile in world.solid_tiles_touching(self.rect):
+            if self.vel_y > 0:
+                self.rect.bottom = tile.top
+                self.on_ground = True
+            elif self.vel_y < 0:
+                self.rect.top = tile.bottom
+            self.vel_y = 0
+
+        # zombies hurt you on touch (player.hurt already has a cooldown)
+        if self.hostile and self.rect.colliderect(player.rect):
+            player.hurt(2)
+
+        col = int(self.rect.centerx // TILE_SIZE)
+        row = int(self.rect.centery // TILE_SIZE)
+        self.light_level = world.light_at(col, row)
 
     def move(self, distance, world):
         # walk `distance` pixels sideways (negative = left), stop at walls
@@ -88,6 +135,8 @@ class Mob:
 
     def draw(self, screen, camera):
         image = self.image
+        if not self.facing_right:
+            image = pygame.transform.flip(image, True, False)
         if self.light_level < MAX_LIGHT:
             # Darken a copy of the sprite. Multiplying the colours by a grey
             # keeps the see-through pixels see-through, unlike a black square.

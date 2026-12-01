@@ -2,5 +2,6 @@
   "git.autofetch": true,
   "git.postCommitCommand": "sync",
   "git.confirmSync": false,
-  "python.analysis.typeCheckingMode": "standard"
+  "python.analysis.typeCheckingMode": "standard",
+  "liveshare.connectionMode": "relay"
 }

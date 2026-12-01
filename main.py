@@ -15,7 +15,8 @@ from settings import (
     MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
     OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, 
     SAND, STONE, MOB_BIOMES, REPLACEABLE, BREAK_TIMES, DEFAULT_BREAK_TIME, TOOL_LEVELS, 
-    BLOCK_LEVELS, GOAL, COMPASS,
+    BLOCK_LEVELS, GOAL, COMPASS, BLOCK_HARDNESS, DEFAULT_HARDNESS, PICKAXE_BLOCKS, PICKAXE_SPEED,
+    CRAFTING_TABLE, BLOCK_NAMES, ITEM_TEXTURES,
 )
 from src.inventory import Inventory
 from src.hotbar import Hotbar
@@ -58,11 +59,22 @@ def can_break(world, player, hotbar, col, row):
         return (in_world(world, col, row)
                 and in_reach(player, col, row)
                 and tool_level >= 4)
+    # Any other block can be broken, even with your fist. The tool
+    # only changes how long it takes (see break_frames).
     return (in_world(world, col, row)
             and in_reach(player, col, row)
             and block != AIR
-            and block not in UNBREAKABLE
-            and tool_level >= BLOCK_LEVELS.get(block, 0))
+            and block not in UNBREAKABLE)
+
+def break_frames(block, item):
+    # How many frames you have to hold the mouse to break this block.
+    # Start from the bare-hand time, then speed it up if you're holding
+    # a pickaxe that is strong enough for this block.
+    seconds = BLOCK_HARDNESS.get(block, DEFAULT_HARDNESS)
+    strong_enough = TOOL_LEVELS.get(item, 0) >= BLOCK_LEVELS.get(block, 0)
+    if block in PICKAXE_BLOCKS and item in PICKAXE_SPEED and strong_enough:
+        seconds /= PICKAXE_SPEED[item]
+    return max(1, int(seconds * FPS))
 
 
 def can_place(world, player, col, row):
@@ -170,14 +182,15 @@ def main():
                 col, row = hovered_tile(camera, mouse_pos)
                 tile_center_x = col * TILE_SIZE + TILE_SIZE // 2
                 if event.button == 1:
-                    # Left click always swings the arm: the mining swing if
-                    # it breaks a block, otherwise a punch
+                    # Left click only starts the swing. The actual breaking
+                    # happens in the hold-to-mine code below the event loop.
                     if can_break(world, player, hotbar, col, row):
                         player.swing("mine", tile_center_x)
-                        if inventory.add(world.block_at(col, row)):
-                            world.set_block(col, row, AIR)
                     else:
                         player.swing("attack", tile_center_x)
+                elif (event.button == 3 and world.block_at(col, row) == CRAFTING_TABLE
+                        and in_reach(player, col, row)):
+                    inventory.toggle(table=True)
                 elif event.button == 3 and can_place(world, player, col, row):
                     block = hotbar.selected_block()
                     if block != AIR:
@@ -202,10 +215,15 @@ def main():
                 player.swing("mine", col * TILE_SIZE + TILE_SIZE // 2)
 
             block = world.block_at(col, row)
-            frames_needed = BREAK_TIMES.get(block, DEFAULT_BREAK_TIME) * FPS
+            frames_needed = break_frames(block, hotbar.selected_block())
             if mining_time >= frames_needed:
-                # full inventory: leave the block where it is
-                if inventory.add(block):
+                tool_level = TOOL_LEVELS.get(hotbar.selected_block(), 0)
+                if tool_level < BLOCK_LEVELS.get(block, 0):
+                    # Tool too weak: the block breaks but drops nothing
+                    world.set_block(col, row, AIR)
+                elif inventory.add(block):
+                    # Right tool: you get the block
+                    # (if the inventory is full, the block stays where it is)
                     world.set_block(col, row, AIR)
                 mining_tile = None
         else:
@@ -244,19 +262,20 @@ def main():
         #for i in mobs:
             #i.update(world, clock.tick(60)/1000)
         world.update_water()
-        if hotbar.selected_block() == COMPASS:
-            player.compass(world)
         # 1. Draw the game at its normal size onto game_surface
         game_surface.fill(SKY_COLOR)
         world.draw(game_surface, camera)
         draw_world_border(game_surface, camera, world)
         player.draw(game_surface, camera)
+        if hotbar.selected_block() == COMPASS:
+            player.compass(world, game_surface, camera)
         for mob in mobs:
             mob.draw(game_surface, camera)
         if inventory.open:
             inventory.draw(game_surface, game_mouse_pos(scale, offset_x, offset_y))
         else:
             hotbar.draw(game_surface)
+            player.draw_hud(game_surface, hotbar)
 
         mouse_pos = game_mouse_pos(scale, offset_x, offset_y)
         col, row = hovered_tile(camera, mouse_pos)
@@ -269,7 +288,7 @@ def main():
         if mining_tile:                                             # NEW (this whole block)
             m_col, m_row = mining_tile
             block = world.block_at(m_col, m_row)
-            fraction = mining_time / (BREAK_TIMES.get(block, DEFAULT_BREAK_TIME) * FPS)
+            fraction = mining_time / break_frames(block, hotbar.selected_block())
             x = m_col * TILE_SIZE - camera.x
             y = m_row * TILE_SIZE - camera.y
             pygame.draw.rect(game_surface, (255, 255, 255),
