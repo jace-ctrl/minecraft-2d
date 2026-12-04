@@ -79,10 +79,10 @@ BLOCK_TEXTURES = {
 
 # List of ores to pull from for population
 ORES = {
-    IRON: 40,
-    COAL: 60,
+    IRON: 30,
+    COAL: 50,
     DIAMOND: 10,
-    REDSTONE: 25,
+    REDSTONE: 20,
 }
 DIAMOND_MIN_ROW = 45
 REDSTONE_MIN_ROW = 25
@@ -126,7 +126,7 @@ BIOMES = {
 
 # WORLD GENERATION
 SEA_LEVEL = 22
-WORLD_COLS = 100
+WORLD_COLS = 5000
 WORLD_ROWS = 60
 WORLD_SEED = None
 BIOME_MIN_LENGTH = 30
@@ -159,6 +159,12 @@ WOOD_SWORD = 109
 STONE_SWORD = 110
 IRON_SWORD = 111
 DIAMOND_SWORD = 112
+PORKCHOP = 113
+
+# How much hunger each food gives back
+FOOD_VALUES = {
+    PORKCHOP: 8,
+}
 
 # public/textures/items/<name>.png
 ITEM_TEXTURES = {
@@ -175,6 +181,7 @@ ITEM_TEXTURES = {
     STONE_SWORD: "tools/sword/stone_sword",
     IRON_SWORD: "tools/sword/iron_sword",
     DIAMOND_SWORD: "tools/sword/diamond_sword",
+    PORKCHOP: "../ui/hunger",   # placeholder: hunger icon until there's a porkchop texture
 }
 
 # How strong each tool is. Your fist (anything not listed) is 0.
@@ -209,10 +216,34 @@ PICKAXE_SPEED = {
     DIAMOND_PICKAXE: 8,
     }
 
+# How much damage each weapon does. Anything else (fist, blocks) does FIST_DAMAGE.
+FIST_DAMAGE = 1
+SWORD_DAMAGE = {
+    WOOD_SWORD: 1.5,
+    STONE_SWORD: 2.5,
+    IRON_SWORD: 4,
+    DIAMOND_SWORD: 6,
+}
+
+# Knockback when something gets hit
+KNOCKBACK = 8               # sideways push, in pixels per frame, right after the hit
+KNOCKBACK_UP = 4            # small hop upward when hit
+KNOCKBACK_FRICTION = 0.8    # how fast the push dies off (closer to 1 = slides further)
+
 # WATER FLOW
 WATER_SPREAD = 5
 WATER_MAX = 8          # level of a full "source" block (oceans)
 WATER_FLOW_DELAY = 6   # frames between flow steps (lower = faster water)
+
+# MUSIC (public/audio/<name>.ogg)
+MUSIC_VOLUME = 0.5
+MUSIC_FADE_SECONDS = 2      # how long a crossfade between moods takes
+CAVE_DEPTH = 4              # tiles below the surface before cave music takes over
+# Songs per mood, played in order and looped
+MUSIC_MOODS = {
+    "surface": ["menu", "gameplay"],
+    "cave": ["cave"],
+}
 
 # PLAYER
 PLAYER_WIDTH = 28
@@ -225,7 +256,7 @@ WATER_JUMP = 3
 PLAYER_COLOR = (60, 90, 200)
 # Which set of player animations to use: "normal" or "goofy"
 # (goofy = head-spin idle, wheel legs, fish slap, headbutt mining, submarine swim...)
-ANIMATION_PACK = "normal"
+ANIMATION_PACK = "goofy"
 GRAVITY = 0.5
 JUMP_SPEED = 7
 MAX_FALL_SPEED = 15
@@ -235,6 +266,9 @@ MAX_HEALTH = 20
 MAX_AIR = 10 * FPS
 SAFE_FALL_TILES = 3
 HURT_COOLDOWN = FPS // 2
+MAX_HUNGER = 20                 # 10 drumsticks, 2 hunger each
+HUNGER_DRAIN = 30 * FPS         # lose 1 hunger every 30 seconds
+HUNGER_TICK = 4 * FPS           # how often you heal (full) or starve (empty)
 
 # Mobs
 PIG = 0 
@@ -250,12 +284,11 @@ MOB_LENGTHS = {
     ZOMBIE: 60,
 }
 MOB_SPEEDS = {
-    PIG: 4,
-    ZOMBIE: 4,
+    PIG: 2,
+    ZOMBIE: 2,
 }
 SPAWN_RATES = {
     PIG: 100,
-    ZOMBIE: 100,
 }
 MOB_HEALTHS = {
     PIG: 10,
@@ -271,6 +304,10 @@ MOB_BIOMES = {
 }
 HOSTILE = {
     ZOMBIE: 100,
+}
+# What each mob drops when it dies: (item, min count, max count)
+MOB_DROPS = {
+    PIG: (PORKCHOP, 1, 3),
 }
 
 # How many seconds each block takes to break
@@ -327,7 +364,7 @@ def recipe(result, count, *rows):
     RECIPES[trim([[KEY.get(letter, AIR) for letter in row] for row in rows])] = (result, count)
 
 recipe(WOOD_PICKAXE, 1,
-       "WWW",
+       "PPP",
        " | ",
        " | ")
 
@@ -358,7 +395,7 @@ recipe(COMPASS, 1,
 
 recipe(TORCH, 4,
        "C",
-       "W")
+       "|")
 
 recipe(COMPASS_ARROW, 1,
        "DDD",
@@ -386,8 +423,8 @@ recipe(CRAFTING_TABLE, 1,
        "PP")
 
 recipe(WOOD_SWORD, 1,
-       "W",
-       "W",
+       "P",
+       "P",
        "|")
 
 recipe(STONE_SWORD, 1,

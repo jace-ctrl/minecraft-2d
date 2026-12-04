@@ -9,7 +9,7 @@ from settings import (
     CROUCH_HEIGHT, CROUCH_SPEED, WATER, WATER_JUMP, WATER_GRAVITY,
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
     ANIMATION_PACK, ARROW, COMPASS, MAX_HEALTH, MAX_AIR, SAFE_FALL_TILES, HURT_COOLDOWN,
-    BLOCK_TEXTURES,
+    BLOCK_TEXTURES, MAX_HUNGER, HUNGER_DRAIN, HUNGER_TICK, FOOD_VALUES, KNOCKBACK, KNOCKBACK_UP, KNOCKBACK_FRICTION,
 )
 
 
@@ -59,7 +59,15 @@ class Player:
 
         self.facing_right = True
         self.health = MAX_HEALTH
+        self.vel_x = 0
         self.air = MAX_AIR
+        self.hunger = MAX_HUNGER
+        self.hunger_timer = 0      # frames counted for hunger drain / heal / starve
+        # Hunger icon for the hunger bar, plus a dark copy for empty spots
+        self.hunger_image = pygame.transform.scale(
+            pygame.image.load("public/textures/ui/hunger.png").convert_alpha(), (18, 18))
+        self.hunger_empty = self.hunger_image.copy()
+        self.hunger_empty.fill((60, 60, 60, 255), special_flags=pygame.BLEND_RGBA_MULT)
         self.hurt_timer = 0        # frames of invincibility left after a hit
         self.fall_start_y = None   # highest point since leaving the ground
         self.spawn = (x, y)
@@ -83,24 +91,39 @@ class Player:
         test.midbottom = self.rect.midbottom
         return len(world.solid_tiles_touching(test)) == 0
 
-    def hurt(self, dmg):
-        if self.hurt_timer > 0:
-            return
-        self.health = max(0, self.health - dmg)
-        self.hurt_timer = HURT_COOLDOWN
-        if self.health == 0:
-            self.respawn()
+    def hurt(self, dmg, from_x=None):
+        # from_x = the x position of whatever hit us, so we fly away from it
+        self.health -= dmg
+        if from_x is not None:
+            self.knockback(from_x)
+
+    def knockback(self, from_x):
+        direction = 1 if self.rect.centerx >= from_x else -1
+        self.vel_x = KNOCKBACK * direction
+        self.vel_y = -KNOCKBACK_UP
+
+    def eat(self, food):
+        # Returns True if we actually ate (so the item gets used up)
+        if self.hunger >= MAX_HUNGER:
+            return False                  # not hungry, don't waste food
+        self.hunger = min(MAX_HUNGER, self.hunger + FOOD_VALUES[food])
+        return True
 
     def respawn(self):
         self.rect.midbottom = self.spawn
         self.vel_y = 0
         self.health = MAX_HEALTH
         self.air = MAX_AIR
+        self.hunger = MAX_HUNGER
         self.fall_start_y = None
 
     def compass(self, world, screen, camera):
         rect = pygame.FRect(0, 0, TILE_SIZE, TILE_SIZE)
-        x = world.goalx * TILE_SIZE < self.rect.midbottom[0]
+        x = world.goalx * TILE_SIZE < self.rect.x
+        if x:
+            x = False
+        else:
+            x = True
         rect.y = self.rect.y + 2 * TILE_SIZE
         rect.x = self.rect.midbottom[0]
         self.arrow = pygame.image.load("public/textures/blocks/direction.png").convert_alpha()
@@ -117,6 +140,16 @@ class Player:
             keys = defaultdict(bool)
         if self.hurt_timer > 0:
             self.hurt_timer -= 1
+
+        # --- Hunger ---
+        self.hunger_timer += 1
+        if self.hunger_timer % HUNGER_DRAIN == 0:
+            self.hunger = max(0, self.hunger - 1)
+        if self.hunger_timer % HUNGER_TICK == 0:
+            if self.hunger >= MAX_HUNGER - 2 and self.health < MAX_HEALTH:
+                self.health += 1          # well fed: slowly heal
+            elif self.hunger == 0:
+                self.hurt(1)              # starving: slowly lose health
 
         # --- Crouching ---
         want_crouch = (keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
@@ -171,6 +204,12 @@ class Player:
         elif dx < 0:
             self.facing_right = False
         self.moving = dx != 0
+
+        # Knockback pushes us on top of normal walking, then fades out
+        dx += self.vel_x
+        self.vel_x *= KNOCKBACK_FRICTION
+        if abs(self.vel_x) < 0.1:
+            self.vel_x = 0
 
         # No jumping while crouched
         jump = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP]
@@ -303,3 +342,14 @@ class Player:
         if self.air < MAX_AIR:
             for i in range(math.ceil(10 * self.air / MAX_AIR)):
                 pygame.draw.circle(screen, (80, 160, 255), (hotbar.x + 9 + i * 22, y - 14), 8)
+        # Hunger bar: right end of the hotbar, filling from right to left
+        right = hotbar.x + hotbar.image.get_width()
+        for i in range(MAX_HUNGER // 2):
+            x = right - (i + 1) * 22
+            food = self.hunger - i * 2    # how much of this drumstick is left
+            screen.blit(self.hunger_empty, (x, y))
+            if food >= 2:
+                screen.blit(self.hunger_image, (x, y))
+            elif food == 1:
+                # half: only draw the right half of the icon
+                screen.blit(self.hunger_image, (x + 9, y), pygame.Rect(9, 0, 9, 18))

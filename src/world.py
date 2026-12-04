@@ -9,7 +9,7 @@ from settings import (
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE, ITEM_TEXTURES,
     BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL, 
-    WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW,
+    WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW, REDSTONE, NON_SOLID, DIRT,
 )
 
 
@@ -42,6 +42,8 @@ class World:
         self.seed = seed if seed is not None else random.randrange(1 << 30)
         self.rng = random.Random(self.seed)
 
+        self.goalx = 0
+        self.goaly = 0
         self.cols = WORLD_COLS
         self.rows = WORLD_ROWS
         self.width = self.cols * TILE_SIZE
@@ -52,8 +54,6 @@ class World:
         self.textures = load_textures()
         self.shades = make_shades()
         self.light = []
-        self.goalx = 0
-        self.goaly = 0
         self.compute_light()
 
 
@@ -97,6 +97,19 @@ class World:
         if self.grid[self.goaly][self.goalx] != 13:
             return True
         return False
+
+    def update(self):
+        # Converts grass to dirt if a block is on top of it 
+        col = 0
+        row = 0
+        for i in self.grid:
+            for j in i:
+                if j == GRASS and self.block_at(row + 1, col) in NON_SOLID:
+                    self.grid[row][col] = DIRT
+                col += 1
+            col = 0
+            row += 1
+
 
 
     def pick_biomes(self):
@@ -197,6 +210,8 @@ class World:
         for col in range(2, self.cols - 2, 2):
             if BIOMES[column_biome[col]]["top"] != GRASS:
                 continue
+            if self.heights[col] == WATER:
+                continue
             if abs(col - spawn_col) < 3:          # keep the spawn clear
                 continue
             if self.rng.random() > TREE_CHANCE:
@@ -225,7 +240,7 @@ class World:
         for row in range(self.rows):
             # Diamonds get a weight of 0 above the cutoff, so they are never picked there
             weights = [
-                0 if ore == DIAMOND and row < DIAMOND_MIN_ROW else weight
+                0 if ore == DIAMOND and row < DIAMOND_MIN_ROW  or ore == REDSTONE and row < REDSTONE_MIN_ROW else weight
                 for ore, weight in ORES.items()
                 ]
             for col in range(self.cols):
