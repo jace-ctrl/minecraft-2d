@@ -1,5 +1,5 @@
 import pygame
-from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK, RECIPES, trim
+from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK, RECIPES, trim, SMELTING, FUEL, SMELT_FRAMES
 
 SCALE = 5
 # inventory.png is 99x100. Slot insides are 9x9, 10px apart.
@@ -12,6 +12,54 @@ INNER = 9 * SCALE
 GRID = 36
 RESULT = 45
 SMALL_GRID = [36, 37, 39, 40]
+# Furnace: 46 = input, 47 = fuel, 48 = output (take-only)
+FURNACE_IN, FURNACE_FUEL, FURNACE_OUT = 46, 47, 48
+
+
+# Where the flame and arrow icons sit in furnace.png (unscaled pixels)
+FLAME = pygame.Rect(32, 18, 11, 10)
+ARROW = pygame.Rect(48, 18, 11, 8)
+
+
+def lit_copy(image, area):
+    # the icon's grey pixels turned orange, everything else see-through
+    icon = image.subsurface(area.x * SCALE, area.y * SCALE, area.w * SCALE, area.h * SCALE).copy()
+    for x in range(icon.get_width()):
+        for y in range(icon.get_height()):
+            r, g, b, a = icon.get_at((x, y))
+            icon.set_at((x, y), (255, 140, 0, 255) if r < 200 else (0, 0, 0, 0))
+    return icon
+
+
+def new_furnace():
+    return {"slots": [AIR] * 3, "counts": [0] * 3, "burn": 0, "burn_max": 1, "progress": 0}
+
+
+def tick_furnace(f):
+    # runs every frame for every furnace, even when its window is closed
+    slots, counts = f["slots"], f["counts"]
+
+    def use_one(i):
+        counts[i] -= 1
+        if counts[i] == 0:
+            slots[i] = AIR
+
+    result = SMELTING.get(slots[0])
+    room = result and (slots[2] == AIR or (slots[2] == result and counts[2] < MAX_STACK))
+    if f["burn"] == 0 and room and slots[1] in FUEL:
+        f["burn"] = f["burn_max"] = FUEL[slots[1]] * SMELT_FRAMES
+        use_one(1)
+    if f["burn"] > 0:
+        f["burn"] -= 1
+    if f["burn"] > 0 and room:
+        f["progress"] += 1
+        if f["progress"] >= SMELT_FRAMES:
+            f["progress"] = 0
+            use_one(0)
+            slots[2] = result
+            counts[2] += 1
+    else:
+        f["progress"] = 0
 
 
 class Inventory:
@@ -26,27 +74,39 @@ class Inventory:
         self.held_count = 0             # how many of the held block
         self.open = False
         self.table = False              # True when opened from a crafting table (3x3)
+        self.furnace = None             # the open furnace's dict, or None
 
         image = pygame.image.load("public/textures/ui/inventory.png").convert_alpha()
         w, h = image.get_size()
         self.image = pygame.transform.scale(image, (w * SCALE, h * SCALE))
+        # same size as inventory.png, with a 3x3 grid in place of the 2x2
+        image = pygame.image.load("public/textures/ui/crafting_table.png").convert_alpha()
+        self.table_image = pygame.transform.scale(image, (w * SCALE, h * SCALE))
+        # same size again, with input/fuel/output slots in place of the crafting grid
+        image = pygame.image.load("public/textures/ui/furnace.png").convert_alpha()
+        self.furnace_image = pygame.transform.scale(image, (w * SCALE, h * SCALE))
+        # Orange copies of the flame and arrow icons, revealed as the furnace burns/cooks
+        self.flame_lit = lit_copy(self.furnace_image, FLAME)
+        self.arrow_lit = lit_copy(self.furnace_image, ARROW)
         self.x = (SCREEN_WIDTH - self.image.get_width()) // 2
         self.y = (SCREEN_HEIGHT - self.image.get_height()) // 2
-        # The 3x3 table grid is drawn in its own panel left of the inventory
-        self.table_x = self.x - 5 * PITCH - 20
-        self.table_y = self.y + 10 * SCALE
 
     def slots(self):
         # every slot you can see and click right now
+        if self.furnace:
+            return [*range(36), FURNACE_IN, FURNACE_FUEL, FURNACE_OUT]
         grid = range(GRID, RESULT) if self.table else SMALL_GRID
         return [*range(36), *grid, RESULT]
 
     def slot_rect(self, index):
+        if self.furnace and index >= FURNACE_IN:
+            x, y = {FURNACE_IN: (32, 8), FURNACE_FUEL: (32, 31), FURNACE_OUT: (61, 18)}[index]
+            return pygame.Rect(self.x + x * SCALE, self.y + y * SCALE, INNER, INNER)
+        if self.table and index == RESULT:
+            return pygame.Rect(self.x + 69 * SCALE, self.y + 18 * SCALE, INNER, INNER)
         if self.table and index >= GRID:
             row, col = divmod(index - GRID, 3)
-            if index == RESULT:
-                row, col = 1, 4
-            return pygame.Rect(self.table_x + col * PITCH, self.table_y + row * PITCH, INNER, INNER)
+            return pygame.Rect(self.x + (25 + col * 10) * SCALE, self.y + (8 + row * 10) * SCALE, INNER, INNER)
         if index == RESULT:
             return pygame.Rect(self.x + 80 * SCALE, self.y + 15 * SCALE, INNER, INNER)
         if index >= GRID:
@@ -58,16 +118,23 @@ class Inventory:
         return pygame.Rect(self.x + MAIN_X + col * PITCH, self.y + MAIN_Y + row * PITCH, INNER, INNER)
 
     def get(self, index):
+        if index >= FURNACE_IN:
+            return self.furnace["slots"][index - FURNACE_IN]
         if index >= GRID:
             return self.craft[index - GRID]
         return self.hotbar.slots[index] if index < 9 else self.main[index - 9]
 
     def get_count(self, index):
+        if index >= FURNACE_IN:
+            return self.furnace["counts"][index - FURNACE_IN]
         if index >= GRID:
             return self.craft_counts[index - GRID]
         return self.hotbar.counts[index] if index < 9 else self.main_counts[index - 9]
 
     def set_count(self, index, count):
+        if index >= FURNACE_IN:
+            self.furnace["counts"][index - FURNACE_IN] = count
+            return
         if index >= GRID:
             self.craft_counts[index - GRID] = count
         elif index < 9:
@@ -76,6 +143,9 @@ class Inventory:
             self.main_counts[index - 9] = count
 
     def set(self, index, block):
+        if index >= FURNACE_IN:
+            self.furnace["slots"][index - FURNACE_IN] = block
+            return
         if index >= GRID:
             self.craft[index - GRID] = block
         elif index < 9:
@@ -88,6 +158,8 @@ class Inventory:
             if self.slot_rect(i).collidepoint(pos):
                 if i == RESULT:
                     self.take_result()      # the result slot is take-only
+                elif i == FURNACE_OUT:
+                    self.take_furnace()     # so is the furnace output
                 elif button == 1:
                     self.left_click(i)
                 elif button == 3:
@@ -115,6 +187,16 @@ class Inventory:
                 self.set_count(i, self.get_count(i) - 1)
                 if self.get_count(i) == 0:
                     self.set(i, AIR)
+
+    def take_furnace(self):
+        block, count = self.get(FURNACE_OUT), self.get_count(FURNACE_OUT)
+        if block == AIR or self.held not in (AIR, block):
+            return
+        moved = min(count, MAX_STACK - self.held_count)
+        self.held, self.held_count = block, self.held_count + moved
+        self.set_count(FURNACE_OUT, count - moved)
+        if count == moved:
+            self.set(FURNACE_OUT, AIR)
 
     def left_click(self, i):
         block, count = self.get(i), self.get_count(i)
@@ -148,7 +230,7 @@ class Inventory:
             if self.held_count == 0:
                 self.held = AIR
 
-    def toggle(self, table=False):
+    def toggle(self, table=False, furnace=None):
         if self.open:
             # put whatever is on the cursor back so it isn't hidden
             while self.held_count and self.add(self.held):
@@ -163,7 +245,8 @@ class Inventory:
                     self.set(i, AIR)
             self.update_result()
         else:
-            self.table = table
+            # the furnace keeps its items when closed, so it keeps smelting
+            self.table, self.furnace = table, furnace
         self.open = not self.open
 
     def add(self, block):
@@ -181,13 +264,19 @@ class Inventory:
         return False    #inventory full
 
     def draw(self, screen, mouse_pos):
-        screen.blit(self.image, (self.x, self.y))
-        if self.table:
-            # no art for the table yet, so draw a grey panel with slot squares
-            panel = pygame.Rect(self.table_x - 10, self.table_y - 10, 5 * PITCH + 10, 3 * PITCH + 10)
-            pygame.draw.rect(screen, (198, 198, 198), panel)
-            for i in range(GRID, RESULT + 1):
-                pygame.draw.rect(screen, (139, 139, 139), self.slot_rect(i))
+        if self.furnace:
+            screen.blit(self.furnace_image, (self.x, self.y))
+            # flame fills from the bottom (fuel left), arrow from the left (cooking progress)
+            f = self.furnace
+            fw, fh = self.flame_lit.get_size()
+            flame_h = int(fh * f["burn"] / f["burn_max"])
+            screen.blit(self.flame_lit, (self.x + FLAME.x * SCALE, self.y + FLAME.y * SCALE + fh - flame_h),
+                        (0, fh - flame_h, fw, flame_h))
+            aw, ah = self.arrow_lit.get_size()
+            screen.blit(self.arrow_lit, (self.x + ARROW.x * SCALE, self.y + ARROW.y * SCALE),
+                        (0, 0, int(aw * f["progress"] / SMELT_FRAMES), ah))
+        else:
+            screen.blit(self.table_image if self.table else self.image, (self.x, self.y))
         for i in self.slots():
             self.draw_icon(screen, self.get(i), self.slot_rect(i).center, self.get_count(i))
         self.draw_icon(screen, self.held, mouse_pos, self.held_count)

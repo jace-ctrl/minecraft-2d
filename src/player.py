@@ -10,6 +10,7 @@ from settings import (
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
     ANIMATION_PACK, ARROW, COMPASS, MAX_HEALTH, MAX_AIR, SAFE_FALL_TILES, HURT_COOLDOWN,
     BLOCK_TEXTURES, MAX_HUNGER, HUNGER_DRAIN, HUNGER_TICK, FOOD_VALUES, KNOCKBACK, KNOCKBACK_UP, KNOCKBACK_FRICTION,
+    LADDER, CLIMB_SPEED,
 )
 
 
@@ -71,11 +72,14 @@ class Player:
         self.hurt_timer = 0        # frames of invincibility left after a hit
         self.fall_start_y = None   # highest point since leaving the ground
         self.spawn = (x, y)
+        self.arrow_image = pygame.image.load("public/textures/blocks/direction.png").convert_alpha()
         # Heart pictures for the health bar (15x15, scaled to 18x18)
         self.heart_images = {
             name: pygame.transform.scale(pygame.image.load(f"public/textures/ui/{name}.png").convert_alpha(), (18, 18))
             for name in ("heart", "half_heart", "empty_heart")
         }
+        self.bubble_image = pygame.transform.scale(
+            pygame.image.load("public/textures/ui/bubble.png").convert_alpha(), (16, 15))
 
     def set_height(self, new_height):
         # Change how tall the hitbox is while keeping the feet in the same spot
@@ -94,6 +98,9 @@ class Player:
     def hurt(self, dmg, from_x=None):
         # from_x = the x position of whatever hit us, so we fly away from it
         self.health -= dmg
+        if self.health <= 0:
+            self.respawn()
+            return               # skip knockback, we've already been moved to spawn
         if from_x is not None:
             self.knockback(from_x)
 
@@ -126,8 +133,7 @@ class Player:
             x = True
         rect.y = self.rect.y + 2 * TILE_SIZE
         rect.x = self.rect.midbottom[0]
-        self.arrow = pygame.image.load("public/textures/blocks/direction.png").convert_alpha()
-        self.arrow = pygame.transform.scale(self.arrow, (rect.width, rect.height))
+        self.arrow = pygame.transform.scale(self.arrow_image,(rect.width, rect.height))
         self.arrow = pygame.transform.flip(self.arrow, x, False)
         screen.blit(self.arrow, rect.move(-camera.x, -camera.y - 3 * TILE_SIZE))
 
@@ -178,9 +184,8 @@ class Player:
         head = pygame.FRect(self.rect.x, self.rect.y, self.rect.width, 8)
         if world.touching_block(head, WATER):
             self.air -= 1
-            if self.air <= 0:
-                self.hurt(2)
-                self.air = FPS   # next hit in 1 second
+            if self.air <= 0 and self.air % FPS == 0:
+                self.hurt(2)     # out of air: hurt now, then once every second
         else:
             self.air = MAX_AIR
         if in_water:
@@ -218,7 +223,12 @@ class Player:
         if in_water and jump and not self.crouching: 
                     self.vel_y = -WATER_JUMP
 
-        self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
+        # On a ladder: jump keys climb, crouch keys go down, otherwise hang still
+        if world.touching_block(self.rect, LADDER):
+            self.fall_start_y = None
+            self.vel_y = -CLIMB_SPEED if jump else (CLIMB_SPEED if want_crouch else 0)
+        else:
+            self.vel_y = min(self.vel_y + GRAVITY, MAX_FALL_SPEED)
         # Move sideways, then push back out of any block we ended up inside
         self.rect.x += dx
         for tile in world.solid_tiles_touching(self.rect):
@@ -341,7 +351,7 @@ class Player:
         # Air bubbles above the hearts, only while underwater
         if self.air < MAX_AIR:
             for i in range(math.ceil(10 * self.air / MAX_AIR)):
-                pygame.draw.circle(screen, (80, 160, 255), (hotbar.x + 9 + i * 22, y - 14), 8)
+                screen.blit(self.bubble_image, (hotbar.x + 1 + i * 22, y - 22))
         # Hunger bar: right end of the hotbar, filling from right to left
         right = hotbar.x + hotbar.image.get_width()
         for i in range(MAX_HUNGER // 2):

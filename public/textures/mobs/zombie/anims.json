@@ -1,0 +1,30 @@
+{
+  "idle": {
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "frame_width": 72,
+    "frame_height": 72
+  },
+  "walk": {
+    "frames": 8,
+    "fps": 10,
+    "loop": true,
+    "frame_width": 72,
+    "frame_height": 72
+  },
+  "idle_goofy": {
+    "frames": 8,
+    "fps": 8,
+    "loop": true,
+    "frame_width": 72,
+    "frame_height": 72
+  },
+  "walk_goofy": {
+    "frames": 8,
+    "fps": 12,
+    "loop": true,
+    "frame_width": 72,
+    "frame_height": 72
+  }
+}

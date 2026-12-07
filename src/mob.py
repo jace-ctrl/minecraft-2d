@@ -10,12 +10,33 @@ from settings import (
     TILE_SIZE, FPS, PIG, MOB_WIDTHS, MOB_LENGTHS, 
     MOB_SPEEDS, SPAWN_CHANCE, SPAWN_RATES, MOB_HEALTHS, 
     MOB_TEXTURES, MOB_BIOMES, HOSTILE, HURT_COOLDOWN,
-    KNOCKBACK, KNOCKBACK_UP, KNOCKBACK_FRICTION,
+    KNOCKBACK, KNOCKBACK_UP, KNOCKBACK_FRICTION, ANIMATION_PACK,
 )
 #
 
+def load_mob_anims(name):
+    # Sheets rendered from art/mobs.blend (see art/render_mobs.py), same format
+    # as the player's: one row of right-facing frames, described by anims.json.
+    folder = f"public/textures/mobs/{name}/"
+    with open(folder + "anims.json") as f:
+        all_anims = json.load(f)
+    suffix = "_goofy" if ANIMATION_PACK == "goofy" else ""
+    info, frames = {}, {}
+    for anim in all_anims:
+        if anim.endswith("_goofy"):
+            continue
+        sheet_name = anim + suffix if anim + suffix in all_anims else anim
+        info[anim] = all_anims[sheet_name]
+        sheet = pygame.image.load(f"{folder}{sheet_name}_right.png").convert_alpha()
+        w, h = info[anim]["frame_width"], info[anim]["frame_height"]
+        right = [sheet.subsurface((i * w, 0, w, h)) for i in range(info[anim]["frames"])]
+        frames[anim] = {True: right, False: [pygame.transform.flip(f, True, False) for f in right]}
+    return info, frames
+
+
 class Mob:
     num_Mobs = 0
+    anims = {}   # mob type -> (anim info, frames); loaded once, shared by every mob
     def __init__(self, x, y, world, hostile):
         # FRect is a Rect that keeps decimals, so slow speeds like 0.5 aren't lost
         table = HOSTILE if hostile else SPAWN_RATES   # evil mobs vs chill mobs
@@ -37,9 +58,11 @@ class Mob:
         self.light_level = MAX_LIGHT
         self.moving = False
 
-        # load img
-        name = MOB_TEXTURES[self.type]
-        self.image = pygame.image.load(f"public/textures/mobs/{name}/{name}.png").convert_alpha()
+        if self.type not in Mob.anims:
+            Mob.anims[self.type] = load_mob_anims(MOB_TEXTURES[self.type])
+        self.anim_info, self.frames = Mob.anims[self.type]
+        self.anim = "idle"
+        self.anim_time = 0       # game frames since the current animation started
 
         self.facing_right = True
         self.health = MOB_HEALTHS[self.type]
@@ -146,6 +169,20 @@ class Mob:
                 self.vel_x = 0
             self.x = self.rect.midbottom[0]   # keep self.x in sync if update uses it
 
+        # walk while going somewhere (chasing / fleeing / wandering / knocked back)
+        self.moving = bool(dx or self.vel_x)
+        name = "walk" if self.moving else "idle"
+        if name != self.anim:
+            self.anim, self.anim_time = name, 0
+        else:
+            self.anim_time += 1
+
+    def current_frame(self):
+        info = self.anim_info[self.anim]
+        index = self.anim_time * info["fps"] // FPS
+        index = index % info["frames"] if info["loop"] else min(index, info["frames"] - 1)
+        return self.frames[self.anim][self.facing_right][index]
+
     def move(self, distance, world):
         # walk `distance` pixels sideways (negative = left), stop at walls
         self.rect.x += distance
@@ -155,9 +192,7 @@ class Mob:
             self.facing_right = distance > 0
 
     def draw(self, screen, camera):
-        image = self.image
-        if not self.facing_right:
-            image = pygame.transform.flip(image, True, False)
+        image = self.current_frame()
         if self.light_level < MAX_LIGHT:
             # Darken a copy of the sprite. Multiplying the colours by a grey
             # keeps the see-through pixels see-through, unlike a black square.
@@ -175,9 +210,7 @@ class Mob:
 
     def draw_outline(self, screen, camera, color):
         # Trace the edge of the sprite's visible pixels instead of its whole box
-        image = self.image
-        if not self.facing_right:
-            image = pygame.transform.flip(image, True, False)
+        image = self.current_frame()
         points = pygame.mask.from_surface(image).outline()
         if len(points) < 2:
             return

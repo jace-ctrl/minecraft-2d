@@ -17,9 +17,9 @@ from settings import (
     SAND, STONE, MOB_BIOMES, REPLACEABLE, BREAK_TIMES, DEFAULT_BREAK_TIME, TOOL_LEVELS, 
     BLOCK_LEVELS, GOAL, COMPASS, BLOCK_HARDNESS, DEFAULT_HARDNESS, PICKAXE_BLOCKS, PICKAXE_SPEED,
     CRAFTING_TABLE, BLOCK_NAMES, ITEM_TEXTURES, SWORD_DAMAGE, FIST_DAMAGE,
-    MOB_DROPS, FOOD_VALUES, CAVE_DEPTH,
+    MOB_DROPS, MOB_SPAWN_SCREENS, FOOD_VALUES, CAVE_DEPTH, FURNACE, BLOCK_DROPS,
 )
-from src.inventory import Inventory
+from src.inventory import Inventory, new_furnace, tick_furnace
 from src.hotbar import Hotbar
 from src.world import World
 from src.player import Player
@@ -175,6 +175,10 @@ def main():
             best_col, best_row = left
         player = Player(best_col * TILE_SIZE + TILE_SIZE // 2, best_row * TILE_SIZE)
     mobs = []
+    furnaces = {}   # (col, row) -> furnace dict
+    furnace_lit = pygame.transform.scale(
+        pygame.image.load("public/textures/blocks/furnace/furnace_lit.png").convert_alpha(),
+        (TILE_SIZE, TILE_SIZE))
     scale, scaled_width, scaled_height, offset_x, offset_y = fit_to_window(
         window_width, window_height)
     
@@ -227,6 +231,9 @@ def main():
                 elif (event.button == 3 and world.block_at(col, row) == CRAFTING_TABLE
                         and in_reach(player, col, row)):
                     inventory.toggle(table=True)
+                elif (event.button == 3 and world.block_at(col, row) == FURNACE
+                        and in_reach(player, col, row)):
+                    inventory.toggle(furnace=furnaces.setdefault((col, row), new_furnace()))
                 elif event.button == 3 and hotbar.selected_block() in FOOD_VALUES:
                     if player.eat(hotbar.selected_block()):
                         hotbar.counts[hotbar.selected] -= 1
@@ -262,9 +269,16 @@ def main():
                 if tool_level < BLOCK_LEVELS.get(block, 0):
                     # Tool too weak: the block breaks but drops nothing
                     world.set_block(col, row, AIR)
-                elif inventory.add(block):
+                elif inventory.add(BLOCK_DROPS.get(block, block)):
                     # Right tool: block goes into the inventory
                     world.set_block(col, row, AIR)
+                if world.block_at(col, row) == AIR:
+                    # a broken furnace gives back what was inside it
+                    f = furnaces.pop((col, row), None)
+                    if f:
+                        for item, count in zip(f["slots"], f["counts"]):
+                            for _ in range(count):
+                                inventory.add(item)
                 mining_tile = None
         else:
             mining_tile = None
@@ -274,10 +288,12 @@ def main():
         underground = player.rect.bottom // TILE_SIZE > world.heights[col] + CAVE_DEPTH
         music.update("cave" if underground else "surface")
         camera.update(player.rect)
-        world.update()
-        randy = random.randint(0,1000)
+        world.load_around(camera)
+        screen_tiles = camera.width // TILE_SIZE
+        near = screen_tiles // 2 + 2                  # just past the edge of the screen
+        far = screen_tiles * MOB_SPAWN_SCREENS // 2   # 5 screens wide, centred on you
         if random.randint(0, 1000) <= SPAWN_CHANCE and len(mobs) < MOB_CAP:
-            offset = random.randint(10, 20) * random.choice([-1, 1])
+            offset = random.randint(near, far) * random.choice([-1, 1])
             col = int(player.rect.centerx // TILE_SIZE) + offset
             col = max(0, min(world.cols - 1, col))
             x = col * TILE_SIZE + TILE_SIZE // 2          # middle of the tile, not its edge
@@ -304,13 +320,18 @@ def main():
                 item, low, high = MOB_DROPS[mob.type]
                 for _ in range(random.randint(low, high)):
                     inventory.add(item)
-        # remove dead mobs and ones 40+ tiles away, so MOB_CAP doesn't fill up with far-off mobs
+        # remove dead mobs and ones past the spawn range, so MOB_CAP doesn't fill up with far-off mobs
         mobs = [m for m in mobs
-                if m.health > 0 and abs(m.rect.centerx - player.rect.centerx) < 40 * TILE_SIZE]
+                if m.health > 0 and abs(m.rect.centerx - player.rect.centerx) < far * TILE_SIZE]
         world.update_water()
+        for f in furnaces.values():
+            tick_furnace(f)
         # 1. Draw the game at its normal size onto game_surface
         game_surface.fill(SKY_COLOR)
         world.draw(game_surface, camera)
+        for (f_col, f_row), f in furnaces.items():
+            if f["burn"] > 0:
+                game_surface.blit(furnace_lit, (f_col * TILE_SIZE - camera.x, f_row * TILE_SIZE - camera.y))
         draw_world_border(game_surface, camera, world)
         player.draw(game_surface, camera)
         if hotbar.selected_block() == COMPASS:

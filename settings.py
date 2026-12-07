@@ -27,11 +27,15 @@ REDSTONE = 15
 ARROW = 16
 PLANK = 17
 CRAFTING_TABLE = 18
+LADDER = 19
+FURNACE = 20
 
 # Blocks you can walk through (and that light passes through)
-NON_SOLID = {TORCH, WOOD, LEAVES, WATER, GOAL, ARROW}
+NON_SOLID = {TORCH, WOOD, LEAVES, WATER, GOAL, ARROW, LADDER}
 
 TRANSPARENT = {GLASS}
+# Ladders: pixels per frame climbing up (jump keys) or down (crouch keys)
+CLIMB_SPEED = 3
 
 # Blocks you can pick with the number keys (1 = first, 2 = second, ...)
 PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH, BEDROCK, IRON, COAL]
@@ -53,6 +57,7 @@ BLOCK_NAMES = {
     ARROW: "Arrow",
     PLANK: "Plank",
     CRAFTING_TABLE: "Crafting Table",
+    FURNACE: "Furnace",
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -74,7 +79,9 @@ BLOCK_TEXTURES = {
     REDSTONE: "redstone",
     ARROW: "direction",
     PLANK: "woodplank",
-    CRAFTING_TABLE: "craftingTable",
+    CRAFTING_TABLE: "crafting_table",
+    FURNACE: "furnace/furnace_unlit",
+    LADDER: "ladder",
 }
 
 # List of ores to pull from for population
@@ -127,7 +134,7 @@ BIOMES = {
 # WORLD GENERATION
 SEA_LEVEL = 22
 WORLD_COLS = 5000
-WORLD_ROWS = 60
+WORLD_ROWS = 300
 WORLD_SEED = None
 BIOME_MIN_LENGTH = 30
 BIOME_MAX_LENGTH = 100
@@ -160,10 +167,16 @@ STONE_SWORD = 110
 IRON_SWORD = 111
 DIAMOND_SWORD = 112
 PORKCHOP = 113
+IRON_INGOT = 114
+COAL_ITEM = 115
+COOKED_PORKCHOP = 116
+DIAMOND_ITEM = 117
+REDSTONE_ITEM = 118
 
 # How much hunger each food gives back
 FOOD_VALUES = {
-    PORKCHOP: 8,
+    PORKCHOP: 3,
+    COOKED_PORKCHOP: 8,
 }
 
 # public/textures/items/<name>.png
@@ -181,7 +194,18 @@ ITEM_TEXTURES = {
     STONE_SWORD: "tools/sword/stone_sword",
     IRON_SWORD: "tools/sword/iron_sword",
     DIAMOND_SWORD: "tools/sword/diamond_sword",
-    PORKCHOP: "../ui/hunger",   # placeholder: hunger icon until there's a porkchop texture
+    IRON_INGOT: "ores/iron/iron",
+    PORKCHOP: "food/porkchop/uncooked_porkchop",
+    COOKED_PORKCHOP: "food/porkchop/cooked_porkchop",
+    COAL_ITEM: "ores/coal/coal",
+    DIAMOND_ITEM: "ores/diamond/diamond",
+}
+
+# What a block gives you when mined, if not itself
+BLOCK_DROPS = {
+    COAL: COAL_ITEM,
+    DIAMOND: DIAMOND_ITEM,
+    REDSTONE: REDSTONE_ITEM,
 }
 
 # How strong each tool is. Your fist (anything not listed) is 0.
@@ -256,7 +280,7 @@ WATER_JUMP = 3
 PLAYER_COLOR = (60, 90, 200)
 # Which set of player animations to use: "normal" or "goofy"
 # (goofy = head-spin idle, wheel legs, fish slap, headbutt mining, submarine swim...)
-ANIMATION_PACK = "goofy"
+ANIMATION_PACK = "normal"
 GRAVITY = 0.5
 JUMP_SPEED = 7
 MAX_FALL_SPEED = 15
@@ -296,7 +320,7 @@ MOB_HEALTHS = {
 }
 MOB_TEXTURES = {
     PIG: "pig",
-    ZOMBIE: "pig",
+    ZOMBIE: "zombie",
 }
 MOB_BIOMES = {
     PIG: [GRASS],
@@ -329,20 +353,22 @@ DEFAULT_BREAK_TIME = 1.0   # anything not listed above
 # One character per block, so every row lines up as a grid.
 # A space means an empty slot.
 KEY = {
-    "C": COAL,
+    "C": COAL_ITEM,
     "W": WOOD,
     "P": PLANK,
-    "I": IRON,
+    "I": IRON_INGOT,
     "S": STONE,
     "s": SAND,
-    "D": DIAMOND,
+    "D": DIAMOND_ITEM,
     "A": ARROW,
-    "R": REDSTONE,
+    "R": REDSTONE_ITEM,
     "|": STICK,
     "G": GLASS,
     "a": COMPASS_ARROW,
     "c": COMPASS_SHELL,
     "p": COMPASS_PANE,
+    "f": PORKCHOP,
+    "L": LADDER,
 }
 
 RECIPES = {}
@@ -414,10 +440,6 @@ recipe(STICK, 4,
 recipe(PLANK, 4,
        "W")
 
-recipe(GLASS, 2,
-       "ss",
-       "ss")
-
 recipe(CRAFTING_TABLE, 1,
        "PP",
        "PP")
@@ -442,3 +464,32 @@ recipe(DIAMOND_SWORD, 1,
         "D",
         "|")
 
+recipe(LADDER, 4,
+         "| |",
+         "|||",
+         "| |")
+
+recipe(FURNACE, 1,
+       "SSS",
+       "S S",
+       "SSS")
+
+# SMELTING: what each input turns into in a furnace
+SMELTING = {
+    IRON: IRON_INGOT,
+    SAND: GLASS,
+    WOOD: COAL_ITEM,   # charcoal
+    PORKCHOP: COOKED_PORKCHOP,
+}
+# FUEL: how many items one piece of fuel can smelt
+FUEL = {
+    COAL_ITEM: 8,
+    WOOD: 2,
+    PLANK: 1,
+}
+SMELT_FRAMES = 3 * FPS   # 3 seconds per item
+
+# CHUNK LOADING
+CHUNK_COLS = 16          # ores get added 16 columns at a time
+LOAD_SCREENS = 3         # keep 3 screen-widths around you loaded
+MOB_SPAWN_SCREENS = 5    # mobs spawn and live within 5 screen-widths around you

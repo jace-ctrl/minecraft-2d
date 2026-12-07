@@ -9,7 +9,7 @@ from settings import (
     CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE, ITEM_TEXTURES,
     BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL, 
-    WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW, REDSTONE, NON_SOLID, DIRT,
+    CHUNK_COLS, LOAD_SCREENS, WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW, REDSTONE, NON_SOLID, DIRT,
 )
 
 
@@ -50,12 +50,19 @@ class World:
         self.height = self.rows * TILE_SIZE
         self.heights = []            # surface row per column, filled by generate()
         self.grid = self.generate()
+        self.loaded_chunks = set()   # chunks that already have their ores
         self.setup_water()
         self.textures = load_textures()
         self.shades = make_shades()
         self.light = []
         self.compute_light()
 
+
+    def update(self):
+        for i, y in enumerate(self.grid):
+            for x in y:
+                if x == GRASS and self.grid[i + 1][x] != AIR:
+                    self.grid[i + 1][x] = DIRT
 
     # ---------- generation ----------
 
@@ -85,7 +92,6 @@ class World:
         self.fill_oceans(grid)
         self.carve_caves(grid)
         self.plant_trees(grid, self.column_biome)
-        self.population(grid)
         self.goalx = random.randint(0,WORLD_COLS - 1)
         self.goaly = random.randint(0,WORLD_ROWS -1)
         grid[self.goaly][self.goalx] = GOAL
@@ -98,17 +104,6 @@ class World:
             return True
         return False
 
-    def update(self):
-        # Converts grass to dirt if a block is on top of it 
-        col = 0
-        row = 0
-        for i in self.grid:
-            for j in i:
-                if j == GRASS and self.block_at(row + 1, col) in NON_SOLID:
-                    self.grid[row][col] = DIRT
-                col += 1
-            col = 0
-            row += 1
 
 
 
@@ -210,7 +205,7 @@ class World:
         for col in range(2, self.cols - 2, 2):
             if BIOMES[column_biome[col]]["top"] != GRASS:
                 continue
-            if self.heights[col] == WATER:
+            if self.heights[col + 1] == WATER:
                 continue
             if abs(col - spawn_col) < 3:          # keep the spawn clear
                 continue
@@ -229,9 +224,7 @@ class World:
                 for i in range(-1,2):
                     grid[top - height - j + randy][col + i] = LEAVES
     
-    def population(self, grid):
-        ores = list(ORES.keys())
-
+    def population(self, grid, rng, first_col, last_col):
         def is_air(row, col):
             if row < 0 or row >= self.rows or col < 0 or col >= self.cols:
                 return False
@@ -243,14 +236,35 @@ class World:
                 0 if ore == DIAMOND and row < DIAMOND_MIN_ROW  or ore == REDSTONE and row < REDSTONE_MIN_ROW else weight
                 for ore, weight in ORES.items()
                 ]
-            for col in range(self.cols):
+            for col in range(first_col, last_col):
                 if grid[row][col] != STONE:
                     continue
                 exposed = (is_air(row + 1, col) or is_air(row - 1, col)
                            or is_air(row, col + 1) or is_air(row, col - 1))
                 chance = 5 if exposed else 2
-                if self.rng.randint(0, 100) <= chance:
-                    grid[row][col] = self.rng.choices(ores, weights)[0]
+                neighbours = {self.block(row + 1, col, grid), self.block(row - 1, col, grid),
+                              self.block(row, col + 1, grid), self.block(row, col - 1, grid)}
+                # an ore next door gets a huge weight, so ores grow into clusters
+                # (but a weight of 0 stays 0, so diamonds still never appear too high up)
+                tile_weights = [w + 100000 if w and ore in neighbours else w
+                                for ore, w in zip(ORES, weights)]
+                if tile_weights != weights:
+                    chance = 20
+                if rng.randint(0, 100) <= chance:
+                    grid[row][col] = rng.choices(list(ORES), tile_weights)[0]
+
+    def load_around(self, camera):
+        # Add ores to every chunk within LOAD_SCREENS screen-widths of the camera
+        extra = camera.width * (LOAD_SCREENS - 1) // 2
+        first = max(0, camera.x - extra) // TILE_SIZE // CHUNK_COLS
+        last = min(self.cols - 1, (camera.x + camera.width + extra) // TILE_SIZE) // CHUNK_COLS
+        for chunk in range(first, last + 1):
+            if chunk not in self.loaded_chunks:
+                self.loaded_chunks.add(chunk)
+                # each chunk gets its own rng, so the same seed always gives the same ores
+                rng = random.Random(f"{self.seed}-{chunk}")
+                first_col = chunk * CHUNK_COLS
+                self.population(self.grid, rng, first_col, min(self.cols, first_col + CHUNK_COLS))
 
     def add_border_walls(self, grid):
         if not BORDER_WALL:
@@ -259,18 +273,17 @@ class World:
             grid[row][0] = BEDROCK
             grid[row][self.cols - 1] = BEDROCK
 
-#    def can_spread(row, col):
-        
-    
-#    def spread_water(row, col):
-#        if 
-
     # ---------- blocks ----------
 
     def block_at(self, col, row):
         if col < 0 or col >= self.cols or row < 0 or row >= self.rows:
             return AIR
         return self.grid[row][col]
+
+    def block(self, row, col, grid):
+        if row < 0 or row >= self.rows or col < 0 or col >= self.cols:
+            return AIR
+        return grid[row][col]
 
     def surface_row(self, col):
         # Row of the highest solid block in this column
@@ -296,19 +309,16 @@ class World:
         if row < 0 or row >= self.rows:
             return
         self.grid[row][col] = block
+        # Grass with a solid block placed on top turns into dirt
+        if self.is_solid(col, row) and self.block_at(col, row + 1) == GRASS:
+            self.grid[row + 1][col] = DIRT
         # Wake up any water next to (or above) the change so it can flow
         for c, r in ((col - 1, row), (col + 1, row), (col, row - 1)):
             if self.block_at(c, r) == WATER:
                 self.active_water.add((c, r))
-        # Any change can move shadows around, so redo the light
-        self.compute_light()
+        # Light only travels MAX_LIGHT tiles, so only nearby columns can change
+        self.compute_light(col - MAX_LIGHT, col + MAX_LIGHT)
 
-    def neighbors(self, x, y):
-        return [self.grid[x - 1][y], 
-                self.grid[x + 1][y],
-                self.grid[x][y - 1],
-                self.grid[x][y + 1],
-                ]
 
     # ---------- water ----------
 
@@ -387,14 +397,26 @@ class World:
         # Solid blocks slow light down; air and torches let it through
         return self.is_solid(col, row)
 
-    def compute_light(self):
-        # Step 1: start with everything dark
-        self.light = [[0] * self.cols for _ in range(self.rows)]
+    def compute_light(self, first=0, last=None):
+        # Redo light for columns first..last (default: the whole world)
+        first = max(0, first)
+        last = self.cols - 1 if last is None else min(self.cols - 1, last)
+        if first == 0 and last == self.cols - 1:
+            self.light = [[0] * self.cols for _ in range(self.rows)]
         queue = deque()
+
+        # Step 1: these columns start dark, but light from the columns
+        # just outside the range can spill back in
+        for row in range(self.rows):
+            for col in range(first, last + 1):
+                self.light[row][col] = 0
+            for col in (first - 1, last + 1):
+                if 0 <= col < self.cols and self.light[row][col] > 0:
+                    queue.append((col, row))
 
         # Step 2: sunlight. Walk down each column from the sky until the
         # first solid block. Everything above it is fully lit.
-        for col in range(self.cols):
+        for col in range(first, last + 1):
             for row in range(self.rows):
                 if self.blocks_light(col, row):
                     break
@@ -403,7 +425,7 @@ class World:
 
         # Step 3: light-giving blocks like torches
         for row in range(self.rows):
-            for col in range(self.cols):
+            for col in range(first, last + 1):
                 level = LIGHT_SOURCES.get(self.grid[row][col], 0)
                 if level > self.light[row][col]:
                     self.light[row][col] = level
@@ -416,7 +438,7 @@ class World:
             level = self.light[row][col]
             for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 c, r = col + dc, row + dr
-                if c < 0 or c >= self.cols or r < 0 or r >= self.rows:
+                if c < first or c > last or r < 0 or r >= self.rows:
                     continue
                 if self.blocks_light(c, r):
                     new_level = level - LIGHT_FALLOFF_SOLID
