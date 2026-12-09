@@ -10,7 +10,7 @@ from settings import (
     BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL, 
     CHUNK_COLS, LOAD_SCREENS, WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW, REDSTONE, NON_SOLID, DIRT,
-    SAND, NEED_SUPPORT,
+    SAND, NEED_SUPPORT, TORCH
 )
 
 
@@ -60,19 +60,18 @@ class World:
         self.compute_light()
         self.sand_image = pygame.image.load("public/textures/blocks/sand.png").convert_alpha()
 
-
-    def update(self, screen):
-        for i, y in enumerate(self.grid):
-            for x in y:
-                if x == GRASS and self.grid[i + 1][x] != AIR:
-                    self.grid[i + 1][x] = DIRT
-                if x == SAND and self.grid[i - 1][x] == AIR:
-                    rect = pygame.FRect(0, 0, TILE_SIZE, TILE_SIZE)
-                    rect.x = x
-                    self.sand = pygame.transform.scale(self.sand_image,(rect.width, rect.height))
-                    screen.blit(self.sand, rect.move(0,  -TILE_SIZE))
-                if x in NEED_SUPPORT and self.grid[i - 1][x] in NON_SOLID:
-                    self.grid[i][x] = AIR
+    # Updates the world in rendered chunks so that things like sand falls, torches break if not supported, and grass gets sufocated
+    def update(self, first_col, last_col):
+        for y in range(self.rows):
+            for x in range(first_col, last_col):
+                uncovered = self.block_at(x, y - 1) != AIR or self.block_at(x, y - 1) != TORCH
+                if uncovered and self.block_at(x, y) == GRASS:
+                    self.grid[y][x] = DIRT
+                if self.block_at(x, y) in NEED_SUPPORT and self.block_at(x, y + 1) in NON_SOLID or self.block_at(x, y + 1) == AIR:
+                    self.grid[y][x] = AIR
+                if self.block_at(x, y) == SAND and self.block_at(x, y + 1) == AIR:
+                    self.grid[y][x] = AIR
+                    self.grid[y + 1][x] = SAND
 
     # ---------- generation ----------
 
@@ -269,12 +268,14 @@ class World:
         first = max(0, camera.x - extra) // TILE_SIZE // CHUNK_COLS
         last = min(self.cols - 1, (camera.x + camera.width + extra) // TILE_SIZE) // CHUNK_COLS
         for chunk in range(first, last + 1):
+            first_col = chunk * CHUNK_COLS
+            last_col = min(self.cols, first_col + CHUNK_COLS)
             if chunk not in self.loaded_chunks:
                 self.loaded_chunks.add(chunk)
                 # each chunk gets its own rng, so the same seed always gives the same ores
                 rng = random.Random(f"{self.seed}-{chunk}")
-                first_col = chunk * CHUNK_COLS
-                self.population(self.grid, rng, first_col, min(self.cols, first_col + CHUNK_COLS))
+                self.population(self.grid, rng, first_col, last_col)
+            self.update(first_col, last_col)
 
     def add_border_walls(self, grid):
         if not BORDER_WALL:

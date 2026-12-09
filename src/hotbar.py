@@ -1,5 +1,5 @@
 import pygame
-from settings import AIR, DIAMOND_SWORD, PLACEABLE, TILE_SIZE, SCREEN_HEIGHT, SCREEN_WIDTH, WOOD_PICKAXE, STONE_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, COMPASS
+from settings import AIR, DIAMOND_SWORD, PLACEABLE, TILE_SIZE, SCREEN_HEIGHT, SCREEN_WIDTH, DIAMOND_PICKAXE, COMPASS, SPEED_BERRY, SPEED_BERRY2, BLOCK_NAMES
 
 # hotbar.png is 93x14. 9 slots, 10px apart; slot i's inside
 # starts at x=2 + 10*i, y=2 and its 9 wide 10 tall.
@@ -17,10 +17,11 @@ class Hotbar:
         self.textures = textures
 
         # 9 slots holding block ids. empty slots with air so there is always 9.
-        self.slots = [AIR] * 6 + [DIAMOND_SWORD, DIAMOND_PICKAXE, COMPASS]
-        self.counts = [1, 1, 1, 1] + [0] * 5     # number of blocks in slot                    
+        self.slots = [AIR] * 4 + [DIAMOND_SWORD, DIAMOND_PICKAXE, COMPASS, SPEED_BERRY, SPEED_BERRY2]
+        self.counts = [0] * 4 + [1] * 5    # number of blocks in slot
         self.font = pygame.font.Font(None, 24)         # drawing numbers
         self.selected = 0
+        self.name_timer = 0             # frames left to show the selected item's name
 
         image = pygame.image.load("public/textures/ui/hotbar.png").convert_alpha()
         w, h = image.get_size()
@@ -33,6 +34,7 @@ class Hotbar:
     def select(self, index):
         if 0 <= index < 9:
             self.selected = index
+            self.name_timer = 90
 
     def selected_block(self):
         return self.slots[self.selected]
@@ -60,3 +62,10 @@ class Hotbar:
 
         # highlight selected slot
         pygame.draw.rect(screen, (255, 255, 255), self.slot_rect(self.selected), 3)
+
+        if self.name_timer:
+            self.name_timer -= 1
+            name = BLOCK_NAMES.get(self.selected_block())
+            if name:
+                text = self.font.render(name, True, (255, 255, 255))
+                screen.blit(text, text.get_rect(midbottom=(SCREEN_WIDTH // 2, self.y - 30)))

@@ -12,12 +12,12 @@ import random
 from time import sleep
 
 from settings import (
-    MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE,
-    OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, 
+    MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE, SPEED_BERRY,
+    OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, SPEED_BERRY2,
     SAND, STONE, MOB_BIOMES, REPLACEABLE, BREAK_TIMES, DEFAULT_BREAK_TIME, TOOL_LEVELS, 
     BLOCK_LEVELS, GOAL, COMPASS, BLOCK_HARDNESS, DEFAULT_HARDNESS, PICKAXE_BLOCKS, PICKAXE_SPEED,
     CRAFTING_TABLE, BLOCK_NAMES, ITEM_TEXTURES, SWORD_DAMAGE, FIST_DAMAGE, JUMP_BERRY,
-    MOB_DROPS, MOB_SPAWN_SCREENS, FOOD_VALUES, CAVE_DEPTH, FURNACE, BLOCK_DROPS,
+    MOB_DROPS, MOB_SPAWN_SCREENS, FOOD_VALUES, CAVE_DEPTH, FURNACE, BLOCK_DROPS, JUMP_BERRY2,
 )
 from src.inventory import Inventory, new_furnace, tick_furnace
 from src.hotbar import Hotbar
@@ -200,10 +200,13 @@ def main():
                     window_width, window_height)
 
             elif event.type == pygame.KEYDOWN:
-                # Number keys 1-9 pick a hotbar slot (0-8)
+                # Number keys 1-9 pick a hotbar slot, or swap the hovered slot when the inventory is open
                 if pygame.K_1 <= event.key <= pygame.K_9:
-                    hotbar.select(event.key - pygame.K_1)
-                if event.key == pygame.K_e:
+                    if inventory.open:
+                        inventory.swap_with_hotbar(game_mouse_pos(scale, offset_x, offset_y), event.key - pygame.K_1)
+                    else:
+                        hotbar.select(event.key - pygame.K_1)
+                if event.key == pygame.K_e or (event.key == pygame.K_ESCAPE and inventory.open):
                     inventory.toggle()
 
             elif event.type == pygame.MOUSEWHEEL:
@@ -234,11 +237,18 @@ def main():
                 elif (event.button == 3 and world.block_at(col, row) == FURNACE
                         and in_reach(player, col, row)):
                     inventory.toggle(furnace=furnaces.setdefault((col, row), new_furnace()))
-                elif event.button == 3 and hotbar.selected_block() == JUMP_BERRY:   
-                    if player.eat_jump_berry():                                     
-                        hotbar.counts[hotbar.selected] -= 1                         
-                        if hotbar.counts[hotbar.selected] == 0:                     
-                            hotbar.slots[hotbar.selected] = AIR                    
+                elif event.button == 3 and hotbar.selected_block() in (JUMP_BERRY, JUMP_BERRY2):
+                    level = 1 if hotbar.selected_block() == JUMP_BERRY else 2
+                    if player.eat_jump_berry(level):
+                        hotbar.counts[hotbar.selected] -= 1
+                        if hotbar.counts[hotbar.selected] == 0:
+                            hotbar.slots[hotbar.selected] = AIR    
+                elif event.button == 3 and hotbar.selected_block() in (SPEED_BERRY, SPEED_BERRY2):
+                    level = 1 if hotbar.selected_block() == SPEED_BERRY else 2
+                    if player.eat_speed_berry(level):
+                        hotbar.counts[hotbar.selected] -= 1
+                        if hotbar.counts[hotbar.selected] == 0:
+                            hotbar.slots[hotbar.selected] = AIR              
                 elif event.button == 3 and hotbar.selected_block() in FOOD_VALUES:
                     if player.eat(hotbar.selected_block()):
                         hotbar.counts[hotbar.selected] -= 1
@@ -293,7 +303,6 @@ def main():
         underground = player.rect.bottom // TILE_SIZE > world.heights[col] + CAVE_DEPTH
         music.update("cave" if underground else "surface")
         camera.update(player.rect)
-        world.update(game_surface)
         world.load_around(camera)
         screen_tiles = camera.width // TILE_SIZE
         near = screen_tiles // 2 + 2                  # just past the edge of the screen

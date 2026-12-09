@@ -43,6 +43,8 @@ NEED_SUPPORT = {TORCH, LADDER}
 # Ladders: pixels per frame climbing up (jump keys) or down (crouch keys)
 CLIMB_SPEED = 3
 
+SPEED_PER_LEVEL = 1
+
 # Blocks you can pick with the number keys (1 = first, 2 = second, ...)
 PLACEABLE = [GRASS, DIRT, STONE, SAND, WOOD, TORCH, BEDROCK, IRON, COAL]
 BLOCK_NAMES = {
@@ -65,6 +67,7 @@ BLOCK_NAMES = {
     CRAFTING_TABLE: "Crafting Table",
     FURNACE: "Furnace",
     PLATFORM: "Platform",
+    LADDER: "Ladder",
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -89,7 +92,7 @@ BLOCK_TEXTURES = {
     CRAFTING_TABLE: "crafting_table",
     FURNACE: "furnace/furnace_unlit",
     LADDER: "ladder",
-    PLATFORM: "plank",
+    PLATFORM: "woodplank",
 }
 
 # List of ores to pull from for population
@@ -181,6 +184,9 @@ COOKED_PORKCHOP = 116
 DIAMOND_ITEM = 117
 REDSTONE_ITEM = 118
 JUMP_BERRY = 119
+JUMP_BERRY2 = 120
+SPEED_BERRY = 121
+SPEED_BERRY2 = 122
 
 # How much hunger each food gives back
 FOOD_VALUES = {
@@ -189,6 +195,32 @@ FOOD_VALUES = {
 }
 
 # public/textures/items/<name>.png
+# item names (down here because the item ids above must exist first)
+BLOCK_NAMES.update({
+    STICK: "Stick",
+    COAL_ITEM: "Coal",
+    IRON_INGOT: "Iron Ingot",
+    DIAMOND_ITEM: "Diamond",
+    WOOD_PICKAXE: "Wooden Pickaxe",
+    STONE_PICKAXE: "Stone Pickaxe",
+    IRON_PICKAXE: "Iron Pickaxe",
+    DIAMOND_PICKAXE: "Diamond Pickaxe",
+    WOOD_SWORD: "Wooden Sword",
+    STONE_SWORD: "Stone Sword",
+    IRON_SWORD: "Iron Sword",
+    DIAMOND_SWORD: "Diamond Sword",
+    COMPASS: "Compass",
+    COMPASS_ARROW: "Compass Needle",
+    COMPASS_SHELL: "Compass Case",
+    COMPASS_PANE: "Compass Lens",
+    PORKCHOP: "Raw Porkchop",
+    COOKED_PORKCHOP: "Cooked Porkchop",
+    JUMP_BERRY: "Jump Berry I",
+    JUMP_BERRY2: "Jump Berry II",
+    SPEED_BERRY: "Speed Berry I",
+    SPEED_BERRY2: "Speed Berry II",
+    })
+
 ITEM_TEXTURES = {
     WOOD_PICKAXE: "tools/pickaxe/wood_pickaxe",
     STONE_PICKAXE: "tools/pickaxe/stone_pickaxe",
@@ -209,6 +241,9 @@ ITEM_TEXTURES = {
     COAL_ITEM: "ores/coal/coal",
     DIAMOND_ITEM: "ores/diamond/diamond",
     JUMP_BERRY: "food/porkchop/cooked_porkchop",
+    JUMP_BERRY2: "food/porkchop/cooked_porkchop",
+    SPEED_BERRY: "food/porkchop/cooked_porkchop",
+    SPEED_BERRY2: "food/porkchop/cooked_porkchop",
 }
 
 # What a block gives you when mined, if not itself
@@ -381,6 +416,8 @@ KEY = {
     "f": PORKCHOP,
     "L": LADDER,
     "l": LEAVES,
+    "J": JUMP_BERRY,
+    "Z": SPEED_BERRY,
 }
 
 RECIPES = {}
@@ -493,6 +530,21 @@ recipe(JUMP_BERRY, 1,
        " l "
        "lDl"
        " l ")
+
+recipe(JUMP_BERRY2, 1,
+       "DlD"
+       "lJl"
+       "DlD")
+
+recipe(SPEED_BERRY, 1,
+       " l "
+       "lRl"
+       " l ")
+
+recipe(SPEED_BERRY2, 1,
+       "RlR"
+       "lZl"
+       "RlR")
 
 # SMELTING: what each input turns into in a furnace
 SMELTING = {

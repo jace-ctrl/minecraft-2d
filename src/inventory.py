@@ -1,5 +1,5 @@
 import pygame
-from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK, RECIPES, trim, SMELTING, FUEL, SMELT_FRAMES
+from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK, RECIPES, trim, SMELTING, FUEL, SMELT_FRAMES, BLOCK_NAMES
 
 SCALE = 5
 # inventory.png is 99x100. Slot insides are 9x9, 10px apart.
@@ -154,10 +154,13 @@ class Inventory:
             self.main[index - 9] = block
 
     def click(self, pos, button=1):
+        shift = pygame.key.get_mods() & pygame.KMOD_SHIFT
         for i in self.slots():
             if self.slot_rect(i).collidepoint(pos):
-                if i == RESULT:
-                    self.take_result()      # the result slot is take-only
+                if i == RESULT:             # the result slot is take-only
+                    self.craft_all() if shift else self.take_result()
+                elif shift and button == 1:
+                    self.quick_move(i)
                 elif i == FURNACE_OUT:
                     self.take_furnace()     # so is the furnace output
                 elif button == 1:
@@ -181,12 +184,68 @@ class Inventory:
             return
         self.held = block
         self.held_count += count
+        self.use_ingredients()
+
+    def use_ingredients(self):
         # crafting uses up one of each ingredient
         for i in range(GRID, RESULT):
             if self.get(i) != AIR:
                 self.set_count(i, self.get_count(i) - 1)
                 if self.get_count(i) == 0:
                     self.set(i, AIR)
+
+    def room_for(self, block):
+        return sum(MAX_STACK - self.get_count(i) for i in range(36) if self.get(i) in (block, AIR))
+
+    def move_into(self, block, count, targets):
+        # top up matching stacks first, then fill empty slots; returns what didn't fit
+        for want_empty in (False, True):
+            for i in targets:
+                if count and (self.get(i) == AIR) == want_empty and self.get(i) in (block, AIR):
+                    moved = min(count, MAX_STACK - self.get_count(i))
+                    self.set(i, block)
+                    self.set_count(i, self.get_count(i) + moved)
+                    count -= moved
+        return count
+
+    def quick_move(self, i):
+        block, count = self.get(i), self.get_count(i)
+        if block == AIR:
+            return
+        if i >= 36:                                   # crafting grid / furnace -> inventory
+            targets = range(36)
+        elif self.furnace and block in SMELTING:
+            targets = [FURNACE_IN]
+        elif self.furnace and block in FUEL:
+            targets = [FURNACE_FUEL]
+        elif i < 9:                                   # hotbar -> backpack
+            targets = range(9, 36)
+        else:                                         # backpack -> hotbar
+            targets = range(9)
+        left = self.move_into(block, count, targets)
+        self.set_count(i, left)
+        if left == 0:
+            self.set(i, AIR)
+
+    def craft_all(self):
+        # shift-click the result: craft until ingredients or space run out
+        block, count = self.craft[9], self.craft_counts[9]
+        while block != AIR and self.craft[9] == block and self.room_for(block) >= count:
+            self.move_into(block, count, range(36))
+            self.use_ingredients()
+            self.update_result()
+
+    def swap_with_hotbar(self, pos, n):
+        # hover a slot and press 1-9: swap it with that hotbar slot
+        for i in self.slots():
+            if self.slot_rect(i).collidepoint(pos) and i not in (RESULT, FURNACE_OUT):
+                block, count = self.get(i), self.get_count(i)
+                self.set(i, self.get(n))
+                self.set_count(i, self.get_count(n))
+                self.set(n, block)
+                self.set_count(n, count)
+                self.update_result()
+                return
 
     def take_furnace(self):
         block, count = self.get(FURNACE_OUT), self.get_count(FURNACE_OUT)
@@ -279,6 +338,13 @@ class Inventory:
             screen.blit(self.table_image if self.table else self.image, (self.x, self.y))
         for i in self.slots():
             self.draw_icon(screen, self.get(i), self.slot_rect(i).center, self.get_count(i))
+        hovered = next((i for i in self.slots() if self.slot_rect(i).collidepoint(mouse_pos)), None)
+        if self.held == AIR and hovered is not None and self.get(hovered) != AIR:
+            name = BLOCK_NAMES.get(self.get(hovered), "?")
+            text = self.hotbar.font.render(name, True, (255, 255, 255))
+            box = text.get_rect(bottomleft=(mouse_pos[0] + 12, mouse_pos[1] - 4)).inflate(8, 6)
+            pygame.draw.rect(screen, (30, 10, 40), box)
+            screen.blit(text, text.get_rect(center=box.center))
         self.draw_icon(screen, self.held, mouse_pos, self.held_count)
 
     def draw_icon(self, screen, block, center, count):

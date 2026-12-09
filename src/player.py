@@ -10,7 +10,7 @@ from settings import (
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
     ANIMATION_PACK, ARROW, COMPASS, MAX_HEALTH, MAX_AIR, SAFE_FALL_TILES, HURT_COOLDOWN,
     BLOCK_TEXTURES, MAX_HUNGER, HUNGER_DRAIN, HUNGER_TICK, FOOD_VALUES, KNOCKBACK, KNOCKBACK_UP, KNOCKBACK_FRICTION,
-    LADDER, CLIMB_SPEED,
+    LADDER, CLIMB_SPEED, SPEED_PER_LEVEL,
 )
 
 
@@ -81,6 +81,7 @@ class Player:
         self.bubble_image = pygame.transform.scale(
             pygame.image.load("public/textures/ui/bubble.png").convert_alpha(), (16, 15))
         self.jump_bonus = 0
+        self.speed_bonus = 0       # 0, 1 or 2 depending on speed berries eaten
         
 
     def set_height(self, new_height):
@@ -148,13 +149,21 @@ class Player:
         self.arrow = pygame.transform.flip(self.arrow, x, False)
         screen.blit(self.arrow, rect.move(-camera.x, -camera.y - 3 * TILE_SIZE))
 
-    def eat_jump_berry(self):                 # NEW
-        # You only get the boost once. Returns True if it was eaten.
-        if self.jump_bonus >= 1:
+    def eat_jump_berry(self, level):
+        # Berries have to be eaten in order: level 1 first, then level 2.
+        # Each one only works once. Returns True if it was eaten.
+        if self.jump_bonus != level - 1:
             return False
-        self.jump_bonus = 1
+        self.jump_bonus = level
         return True
 
+    def eat_speed_berry(self, level):
+        # Level 1 first, then level 2. Each works once. Returns True if eaten.
+        if self.speed_bonus != level - 1:
+            return False
+        self.speed_bonus = level
+        return True
+    
     def update(self, world, frozen=False):
         keys = pygame.key.get_pressed()
         if frozen:
@@ -190,15 +199,16 @@ class Player:
             self.crouching = False
             self.set_height(PLAYER_HEIGHT)
 
-        speed = CROUCH_SPEED if self.crouching else PLAYER_SPEED
-        
+        speed = CROUCH_SPEED if (self.crouching or in_water) else PLAYER_SPEED
+            
         in_water = world.touching_block(self.rect, WATER)
         self.in_water = in_water
         land_jump = math.sqrt(7 ** 2 + 2 * 0.5 * TILE_SIZE * self.jump_bonus)   # NEW
         JUMP_SPEED = WATER_JUMP if in_water else land_jump                        # CHANGED (was "else 7")
         GRAVITY = WATER_GRAVITY if in_water else 0.5
-
         
+
+
         # --- Drowning ---
         head = pygame.FRect(self.rect.x, self.rect.y, self.rect.width, 8)
         if world.touching_block(head, WATER):
@@ -210,9 +220,8 @@ class Player:
         if in_water:
             self.fall_start_y = None
 
-        JUMP_SPEED = WATER_JUMP if in_water else 7
         GRAVITY = WATER_GRAVITY if in_water else 0.5
-        speed = CROUCH_SPEED if (self.crouching or in_water) else PLAYER_SPEED
+        speed = CROUCH_SPEED if (self.crouching or in_water) else PLAYER_SPEED + SPEED_PER_LEVEL * self.speed_bonus
 
 
 
