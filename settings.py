@@ -34,7 +34,12 @@ PLATFORM = 21
 # Blocks you can walk through (and that light passes through)
 NON_SOLID = {TORCH, WOOD, LEAVES, WATER, GOAL, ARROW, LADDER, PLATFORM}
 
+# Blocks you can see through but can't walk through
 TRANSPARENT = {GLASS}
+
+# Blocks that need a support block under them to exist
+NEED_SUPPORT = {TORCH, LADDER}
+
 # Ladders: pixels per frame climbing up (jump keys) or down (crouch keys)
 CLIMB_SPEED = 3
 

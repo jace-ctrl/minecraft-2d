@@ -10,7 +10,7 @@ from settings import (
     BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL, 
     CHUNK_COLS, LOAD_SCREENS, WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW, REDSTONE, NON_SOLID, DIRT,
-    SAND,
+    SAND, NEED_SUPPORT,
 )
 
 
@@ -19,24 +19,12 @@ def load_textures():
     for block, name in BLOCK_TEXTURES.items():
         # convert_alpha keeps the see-through parts of the torch
         image = pygame.image.load(f"public/textures/blocks/{name}.png").convert_alpha()
-        textures[block] = pygame.transform.scale(image, TILEdef platform_tiles_touching(self, rect):
-    tiles = []
-    first_col = int(rect.left // TILE_SIZE)
-    last_col = int(rect.right // TILE_SIZE)
-    first_row = int(rect.top // TILE_SIZE)
-    last_row = int(rect.bottom // TILE_SIZE)
-    for row in range(first_row, last_row + 1):
-        for col in range(first_col, last_col + 1):
-            if self.block_at(col, row) != PLATFORM:
-                continue
-            tile = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-            if rect.colliderect(tile):
-                tiles.append(tile)
-    return tiles_SIZE, TILE_SIZE))
+        textures[block] = pygame.transform.scale(image, (TILE_SIZE, TILE_SIZE))
     for item, name in ITEM_TEXTURES.items():                                             # NEW
         image = pygame.image.load(f"public/textures/items/{name}.png").convert_alpha()   # NEW
         textures[item] = pygame.transform.scale(image, (TILE_SIZE, TILE_SIZE))           # NEW
     return textures
+
 
 def make_shades():
     # One black square per light level. Level 0 is solid black,
@@ -83,6 +71,8 @@ class World:
                     rect.x = x
                     self.sand = pygame.transform.scale(self.sand_image,(rect.width, rect.height))
                     screen.blit(self.sand, rect.move(0,  -TILE_SIZE))
+                if x in NEED_SUPPORT and self.grid[i - 1][x] in NON_SOLID:
+                    self.grid[i][x] = AIR
 
     # ---------- generation ----------
 

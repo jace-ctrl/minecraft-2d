@@ -16,7 +16,7 @@ from settings import (
     OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, 
     SAND, STONE, MOB_BIOMES, REPLACEABLE, BREAK_TIMES, DEFAULT_BREAK_TIME, TOOL_LEVELS, 
     BLOCK_LEVELS, GOAL, COMPASS, BLOCK_HARDNESS, DEFAULT_HARDNESS, PICKAXE_BLOCKS, PICKAXE_SPEED,
-    CRAFTING_TABLE, BLOCK_NAMES, ITEM_TEXTURES, SWORD_DAMAGE, FIST_DAMAGE,
+    CRAFTING_TABLE, BLOCK_NAMES, ITEM_TEXTURES, SWORD_DAMAGE, FIST_DAMAGE, JUMP_BERRY,
     MOB_DROPS, MOB_SPAWN_SCREENS, FOOD_VALUES, CAVE_DEPTH, FURNACE, BLOCK_DROPS,
 )
 from src.inventory import Inventory, new_furnace, tick_furnace
@@ -234,6 +234,11 @@ def main():
                 elif (event.button == 3 and world.block_at(col, row) == FURNACE
                         and in_reach(player, col, row)):
                     inventory.toggle(furnace=furnaces.setdefault((col, row), new_furnace()))
+                elif event.button == 3 and hotbar.selected_block() == JUMP_BERRY:   
+                    if player.eat_jump_berry():                                     
+                        hotbar.counts[hotbar.selected] -= 1                         
+                        if hotbar.counts[hotbar.selected] == 0:                     
+                            hotbar.slots[hotbar.selected] = AIR                    
                 elif event.button == 3 and hotbar.selected_block() in FOOD_VALUES:
                     if player.eat(hotbar.selected_block()):
                         hotbar.counts[hotbar.selected] -= 1

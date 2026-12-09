@@ -80,6 +80,8 @@ class Player:
         }
         self.bubble_image = pygame.transform.scale(
             pygame.image.load("public/textures/ui/bubble.png").convert_alpha(), (16, 15))
+        self.jump_bonus = 0
+        
 
     def set_height(self, new_height):
         # Change how tall the hitbox is while keeping the feet in the same spot
@@ -146,8 +148,12 @@ class Player:
         self.arrow = pygame.transform.flip(self.arrow, x, False)
         screen.blit(self.arrow, rect.move(-camera.x, -camera.y - 3 * TILE_SIZE))
 
-        
-
+    def eat_jump_berry(self):                 # NEW
+        # You only get the boost once. Returns True if it was eaten.
+        if self.jump_bonus >= 1:
+            return False
+        self.jump_bonus = 1
+        return True
 
     def update(self, world, frozen=False):
         keys = pygame.key.get_pressed()
@@ -188,7 +194,11 @@ class Player:
         
         in_water = world.touching_block(self.rect, WATER)
         self.in_water = in_water
+        land_jump = math.sqrt(7 ** 2 + 2 * 0.5 * TILE_SIZE * self.jump_bonus)   # NEW
+        JUMP_SPEED = WATER_JUMP if in_water else land_jump                        # CHANGED (was "else 7")
+        GRAVITY = WATER_GRAVITY if in_water else 0.5
 
+        
         # --- Drowning ---
         head = pygame.FRect(self.rect.x, self.rect.y, self.rect.width, 8)
         if world.touching_block(head, WATER):
