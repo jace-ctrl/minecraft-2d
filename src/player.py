@@ -103,6 +103,15 @@ class Player:
             return               # skip knockback, we've already been moved to spawn
         if from_x is not None:
             self.knockback(from_x)
+    
+    def land(self):
+        # Called when our feet touch something: a block or a platform
+        self.on_ground = True
+        if self.fall_start_y is not None:
+            tiles = (self.rect.bottom - self.fall_start_y) / TILE_SIZE
+            if tiles > SAFE_FALL_TILES:
+                self.hurt(int(tiles - SAFE_FALL_TILES))
+            self.fall_start_y = None
 
     def knockback(self, from_x):
         direction = 1 if self.rect.centerx >= from_x else -1
@@ -243,20 +252,26 @@ class Player:
                 self.fall_start_y = self.rect.bottom
 
         # Move up/down, then do the same
+        old_bottom = self.rect.bottom          # where our feet were before moving
         self.rect.y += self.vel_y
         self.on_ground = False
         for tile in world.solid_tiles_touching(self.rect):
             if self.vel_y > 0:
                 self.rect.bottom = tile.top
-                self.on_ground = True
-                if self.fall_start_y is not None:
-                    tiles = (self.rect.bottom - self.fall_start_y) / TILE_SIZE
-                    if tiles > SAFE_FALL_TILES:
-                        self.hurt(int(tiles - SAFE_FALL_TILES))
-                    self.fall_start_y = None
+                self.land()
             elif self.vel_y < 0:
                 self.rect.top = tile.bottom
             self.vel_y = 0
+
+        # One-way platforms: only catch us if we're falling AND our feet
+        # were above the platform last frame. Holding down drops through.
+        if self.vel_y > 0 and not want_crouch:
+            for tile in world.platform_tiles_touching(self.rect):
+                if old_bottom <= tile.top:
+                    self.rect.bottom = tile.top
+                    self.land()
+                    self.vel_y = 0
+                    break
 
         # Remember how bright it is where the player is standing.
         # world.light is indexed by tile, so convert pixels -> tile first.

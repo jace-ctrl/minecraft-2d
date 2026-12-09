@@ -6,10 +6,11 @@ from settings import (
     TILE_SIZE, WORLD_COLS, WORLD_ROWS,
     AIR, GRASS, STONE, WOOD, BEDROCK, NON_SOLID, BLOCK_TEXTURES, BIOMES,
     WORLD_SEED, BIOME_MIN_LENGTH, BIOME_MAX_LENGTH, BIOME_BLEND, FILL_DEPTH, DIAMOND_MIN_ROW,
-    CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE, ITEM_TEXTURES,
+    CAVE_COUNT, CAVE_MIN_LENGTH, CAVE_MAX_LENGTH, CAVE_MIN_DEPTH, TREE_CHANCE, ITEM_TEXTURES, PLATFORM,
     BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL, 
     CHUNK_COLS, LOAD_SCREENS, WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW, REDSTONE, NON_SOLID, DIRT,
+    SAND,
 )
 
 
@@ -18,7 +19,20 @@ def load_textures():
     for block, name in BLOCK_TEXTURES.items():
         # convert_alpha keeps the see-through parts of the torch
         image = pygame.image.load(f"public/textures/blocks/{name}.png").convert_alpha()
-        textures[block] = pygame.transform.scale(image, (TILE_SIZE, TILE_SIZE))
+        textures[block] = pygame.transform.scale(image, TILEdef platform_tiles_touching(self, rect):
+    tiles = []
+    first_col = int(rect.left // TILE_SIZE)
+    last_col = int(rect.right // TILE_SIZE)
+    first_row = int(rect.top // TILE_SIZE)
+    last_row = int(rect.bottom // TILE_SIZE)
+    for row in range(first_row, last_row + 1):
+        for col in range(first_col, last_col + 1):
+            if self.block_at(col, row) != PLATFORM:
+                continue
+            tile = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+            if rect.colliderect(tile):
+                tiles.append(tile)
+    return tiles_SIZE, TILE_SIZE))
     for item, name in ITEM_TEXTURES.items():                                             # NEW
         image = pygame.image.load(f"public/textures/items/{name}.png").convert_alpha()   # NEW
         textures[item] = pygame.transform.scale(image, (TILE_SIZE, TILE_SIZE))           # NEW
@@ -56,13 +70,19 @@ class World:
         self.shades = make_shades()
         self.light = []
         self.compute_light()
+        self.sand_image = pygame.image.load("public/textures/blocks/sand.png").convert_alpha()
 
 
-    def update(self):
+    def update(self, screen):
         for i, y in enumerate(self.grid):
             for x in y:
                 if x == GRASS and self.grid[i + 1][x] != AIR:
                     self.grid[i + 1][x] = DIRT
+                if x == SAND and self.grid[i - 1][x] == AIR:
+                    rect = pygame.FRect(0, 0, TILE_SIZE, TILE_SIZE)
+                    rect.x = x
+                    self.sand = pygame.transform.scale(self.sand_image,(rect.width, rect.height))
+                    screen.blit(self.sand, rect.move(0,  -TILE_SIZE))
 
     # ---------- generation ----------
 
@@ -385,6 +405,21 @@ class World:
         for row in range(first_row, last_row + 1):
             for col in range(first_col, last_col + 1):
                 if not self.is_solid(col, row):
+                    continue
+                tile = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+                if rect.colliderect(tile):
+                    tiles.append(tile)
+        return tiles
+    
+    def platform_tiles_touching(self, rect):
+        tiles = []
+        first_col = int(rect.left // TILE_SIZE)
+        last_col = int(rect.right // TILE_SIZE)
+        first_row = int(rect.top // TILE_SIZE)
+        last_row = int(rect.bottom // TILE_SIZE)
+        for row in range(first_row, last_row + 1):
+            for col in range(first_col, last_col + 1):
+                if self.block_at(col, row) != PLATFORM:
                     continue
                 tile = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
                 if rect.colliderect(tile):

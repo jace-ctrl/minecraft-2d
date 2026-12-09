@@ -288,6 +288,7 @@ def main():
         underground = player.rect.bottom // TILE_SIZE > world.heights[col] + CAVE_DEPTH
         music.update("cave" if underground else "surface")
         camera.update(player.rect)
+        world.update(game_surface)
         world.load_around(camera)
         screen_tiles = camera.width // TILE_SIZE
         near = screen_tiles // 2 + 2                  # just past the edge of the screen

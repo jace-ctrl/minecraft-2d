@@ -29,9 +29,10 @@ PLANK = 17
 CRAFTING_TABLE = 18
 LADDER = 19
 FURNACE = 20
+PLATFORM = 21
 
 # Blocks you can walk through (and that light passes through)
-NON_SOLID = {TORCH, WOOD, LEAVES, WATER, GOAL, ARROW, LADDER}
+NON_SOLID = {TORCH, WOOD, LEAVES, WATER, GOAL, ARROW, LADDER, PLATFORM}
 
 TRANSPARENT = {GLASS}
 # Ladders: pixels per frame climbing up (jump keys) or down (crouch keys)
@@ -58,6 +59,7 @@ BLOCK_NAMES = {
     PLANK: "Plank",
     CRAFTING_TABLE: "Crafting Table",
     FURNACE: "Furnace",
+    PLATFORM: "Platform",
 }
 
 # TEXTURE FILE NAMES (public/textures/<name>.png)
@@ -82,6 +84,7 @@ BLOCK_TEXTURES = {
     CRAFTING_TABLE: "crafting_table",
     FURNACE: "furnace/furnace_unlit",
     LADDER: "ladder",
+    PLATFORM: "plank",
 }
 
 # List of ores to pull from for population
@@ -172,6 +175,7 @@ COAL_ITEM = 115
 COOKED_PORKCHOP = 116
 DIAMOND_ITEM = 117
 REDSTONE_ITEM = 118
+JUMP_BERRY = 119
 
 # How much hunger each food gives back
 FOOD_VALUES = {
@@ -199,6 +203,7 @@ ITEM_TEXTURES = {
     COOKED_PORKCHOP: "food/porkchop/cooked_porkchop",
     COAL_ITEM: "ores/coal/coal",
     DIAMOND_ITEM: "ores/diamond/diamond",
+    JUMP_BERRY: "food/porkchop/cooked_porkchop",
 }
 
 # What a block gives you when mined, if not itself
@@ -228,6 +233,7 @@ BLOCK_LEVELS = {
 BLOCK_HARDNESS = {
     LEAVES: 0.3, TORCH: 0, DIRT: 0.75, SAND: 0.75, GRASS: 0.9,
     WOOD: 2.0, STONE: 4.0, COAL: 4.5, IRON: 5.0, DIAMOND: 6.0,
+    PLATFORM: 0.5,
 }
 DEFAULT_HARDNESS = 1.0
 # Blocks a pickaxe speeds up (it won't help on dirt, wood, etc.)
@@ -369,6 +375,7 @@ KEY = {
     "p": COMPASS_PANE,
     "f": PORKCHOP,
     "L": LADDER,
+    "l": LEAVES,
 }
 
 RECIPES = {}
@@ -473,6 +480,14 @@ recipe(FURNACE, 1,
        "SSS",
        "S S",
        "SSS")
+
+recipe(PLATFORM, 2,
+       "P")
+
+recipe(JUMP_BERRY, 1,
+       " l "
+       "lDl"
+       " l ")
 
 # SMELTING: what each input turns into in a furnace
 SMELTING = {
