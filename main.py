@@ -12,11 +12,11 @@ import random
 from time import sleep
 
 from settings import (
-    MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE, SPEED_BERRY,
+    MOB_CAP, SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, SKY_COLOR, UNBREAKABLE, SPEED_BERRY, PLATFORM,
     OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, SPEED_BERRY2,
-    SAND, STONE, MOB_BIOMES, REPLACEABLE, BREAK_TIMES, DEFAULT_BREAK_TIME, TOOL_LEVELS, 
+    SAND, STONE, MOB_BIOMES, REPLACEABLE, BREAK_TIMES, DEFAULT_BREAK_TIME, TOOL_LEVELS, MOB_HEALTHS,
     BLOCK_LEVELS, GOAL, COMPASS, BLOCK_HARDNESS, DEFAULT_HARDNESS, PICKAXE_BLOCKS, PICKAXE_SPEED,
-    CRAFTING_TABLE, BLOCK_NAMES, ITEM_TEXTURES, SWORD_DAMAGE, FIST_DAMAGE, JUMP_BERRY,
+    CRAFTING_TABLE, BLOCK_NAMES, ITEM_TEXTURES, SWORD_DAMAGE, FIST_DAMAGE, JUMP_BERRY, BOSS,
     MOB_DROPS, MOB_SPAWN_SCREENS, FOOD_VALUES, CAVE_DEPTH, FURNACE, BLOCK_DROPS, JUMP_BERRY2,
 )
 from src.inventory import Inventory, new_furnace, tick_furnace
@@ -24,7 +24,7 @@ from src.hotbar import Hotbar
 from src.world import World
 from src.player import Player
 from src.camera import Camera
-from src.mob import Mob
+from src.mob import Mob, Boss
 from src.music import Music
 
 def game_mouse_pos(scale, offset_x, offset_y):
@@ -78,11 +78,15 @@ def break_frames(block, item):
         seconds /= PICKAXE_SPEED[item]
     return max(1, int(seconds * FPS))
 
+def supports(world, col, row):
+    # Something you can build off of: solid blocks, plus platforms
+    return world.is_solid(col, row) or world.block_at(col, row) == PLATFORM
+
 
 def can_place(world, player, col, row, mobs):
     tile = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-    has_neighbour = (world.is_solid(col + 1, row) or world.is_solid(col - 1, row)
-                     or world.is_solid(col, row + 1) or world.is_solid(col, row - 1))
+    has_neighbour = (supports(world, col + 1, row) or supports(world, col - 1, row)
+                     or supports(world, col, row + 1) or supports(world, col, row - 1))
     block = world.block_at(col, row)
     return (in_world(world, col, row)
             and has_neighbour
@@ -175,6 +179,10 @@ def main():
             best_col, best_row = left
         player = Player(best_col * TILE_SIZE + TILE_SIZE // 2, best_row * TILE_SIZE)
     mobs = []
+    fireballs = []
+    cracks = []
+    boss = None
+    boss_spawned = False
     furnaces = {}   # (col, row) -> furnace dict
     furnace_lit = pygame.transform.scale(
         pygame.image.load("public/textures/blocks/furnace/furnace_lit.png").convert_alpha(),
@@ -297,6 +305,14 @@ def main():
                 mining_tile = None
         else:
             mining_tile = None
+                # Goal block broken -> spawn the boss once, standing on the room's floor
+        
+        if not boss_spawned and world.win():
+            boss_x = world.goalx * TILE_SIZE + TILE_SIZE // 2
+            boss_y = (world.goaly + 2) * TILE_SIZE
+            boss = Boss(boss_x, boss_y, world)
+            mobs.append(boss)
+            boss_spawned = True
 
         player.update(world, inventory.open)
         col = max(0, min(world.cols - 1, int(player.rect.centerx // TILE_SIZE)))
@@ -335,9 +351,16 @@ def main():
                 item, low, high = MOB_DROPS[mob.type]
                 for _ in range(random.randint(low, high)):
                     inventory.add(item)
+            if boss:
+            # pick up whatever the boss made this frame
+                fireballs.extend(boss.new_fireballs)
+                boss.new_fireballs.clear()
+                mobs.extend(boss.new_minions)
+                boss.new_minions.clear()
+            fireballs = [f for f in fireballs if f.update(world, player)]
         # remove dead mobs and ones past the spawn range, so MOB_CAP doesn't fill up with far-off mobs
-        mobs = [m for m in mobs
-                if m.health > 0 and abs(m.rect.centerx - player.rect.centerx) < far * TILE_SIZE]
+            mobs = [m for m in mobs
+                if m.health > 0 and (m is boss or abs(m.rect.centerx - player.rect.centerx) < far * TILE_SIZE)]
         world.update_water()
         for f in furnaces.values():
             tick_furnace(f)
@@ -353,6 +376,10 @@ def main():
             player.compass(world, game_surface, camera)
         for mob in mobs:
             mob.draw(game_surface, camera)
+        for f in fireballs:
+            f.draw(game_surface, camera)
+        for c in cracks:
+            c.draw(game_surface, camera, world)
 
         # outlines go BEFORE the hotbar/inventory so they never draw on top of them
         if not inventory.open:
@@ -377,6 +404,13 @@ def main():
             y = m_row * TILE_SIZE - camera.y
             pygame.draw.rect(game_surface, (255, 255, 255),
                              (x, y + TILE_SIZE - 6, int(TILE_SIZE * fraction), 4))
+            
+        if boss and boss.health > 0:
+            bar_w = 400
+            fraction = boss.health / MOB_HEALTHS[BOSS]
+            bar_x = (SCREEN_WIDTH - bar_w) // 2
+            pygame.draw.rect(game_surface, (60, 0, 0), (bar_x, 20, bar_w, 16))
+            pygame.draw.rect(game_surface, (220, 30, 30), (bar_x, 20, int(bar_w * fraction), 16))
 
         if inventory.open:
             inventory.draw(game_surface, game_mouse_pos(scale, offset_x, offset_y))

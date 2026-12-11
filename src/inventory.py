@@ -1,6 +1,8 @@
 import pygame
-from settings import AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK, RECIPES, trim, SMELTING, FUEL, SMELT_FRAMES, BLOCK_NAMES
-
+from settings import  (
+    AIR, TILE_SIZE, SCREEN_WIDTH, SCREEN_HEIGHT, MAX_STACK, RECIPES, trim, 
+    SMELTING, FUEL, SMELT_FRAMES, BLOCK_NAMES, ARMOR_SLOTS, ARMOR_TYPE 
+)
 SCALE = 5
 # inventory.png is 99x100. Slot insides are 9x9, 10px apart.
 # Main grid starts at (5,50), hotbar row at (5,85).
@@ -14,6 +16,9 @@ RESULT = 45
 SMALL_GRID = [36, 37, 39, 40]
 # Furnace: 46 = input, 47 = fuel, 48 = output (take-only)
 FURNACE_IN, FURNACE_FUEL, FURNACE_OUT = 46, 47, 48
+
+ARMOR = 49
+ARMOR_INDEXES = range(ARMOR, ARMOR + 4)
 
 
 # Where the flame and arrow icons sit in furnace.png (unscaled pixels)
@@ -66,7 +71,7 @@ class Inventory:
     def __init__(self, textures, hotbar):
         self.textures = textures
         self.hotbar = hotbar            # hotbar.slots is slots 0-8
-        self.main = [AIR] * 27          # slots 9-35
+        self.main = [AIR] * 27         # slots 9-35
         self.main_counts = [0] * 27
         self.craft = [AIR] * 10         # slots 36-45
         self.craft_counts = [0] * 10
@@ -75,6 +80,8 @@ class Inventory:
         self.open = False
         self.table = False              # True when opened from a crafting table (3x3)
         self.furnace = None             # the open furnace's dict, or None
+        self.armor = [AIR] * 4
+        self.armor_counts = [0] * 4
 
         image = pygame.image.load("public/textures/ui/inventory.png").convert_alpha()
         w, h = image.get_size()
@@ -96,9 +103,13 @@ class Inventory:
         if self.furnace:
             return [*range(36), FURNACE_IN, FURNACE_FUEL, FURNACE_OUT]
         grid = range(GRID, RESULT) if self.table else SMALL_GRID
-        return [*range(36), *grid, RESULT]
+        extra = [] if self.table else list(ARMOR_INDEXES)
+        return [*range(36), *grid, RESULT, *extra]
 
     def slot_rect(self, index):
+        if index in ARMOR_INDEXES:
+            row = index - ARMOR
+            return pygame.Rect(self.x + 5 * SCALE, self.y + (5 + row * 10) * SCALE, INNER, INNER)
         if self.furnace and index >= FURNACE_IN:
             x, y = {FURNACE_IN: (32, 8), FURNACE_FUEL: (32, 31), FURNACE_OUT: (61, 18)}[index]
             return pygame.Rect(self.x + x * SCALE, self.y + y * SCALE, INNER, INNER)
@@ -118,6 +129,8 @@ class Inventory:
         return pygame.Rect(self.x + MAIN_X + col * PITCH, self.y + MAIN_Y + row * PITCH, INNER, INNER)
 
     def get(self, index):
+        if index in ARMOR_INDEXES:
+            return self.armor[index - ARMOR]
         if index >= FURNACE_IN:
             return self.furnace["slots"][index - FURNACE_IN]
         if index >= GRID:
@@ -125,6 +138,8 @@ class Inventory:
         return self.hotbar.slots[index] if index < 9 else self.main[index - 9]
 
     def get_count(self, index):
+        if index in ARMOR_INDEXES:
+            return self.armor[index - ARMOR]
         if index >= FURNACE_IN:
             return self.furnace["counts"][index - FURNACE_IN]
         if index >= GRID:
@@ -132,6 +147,9 @@ class Inventory:
         return self.hotbar.counts[index] if index < 9 else self.main_counts[index - 9]
 
     def set_count(self, index, count):
+        if index in ARMOR_INDEXES:
+            self.armor_counts[index - ARMOR] = count
+            return
         if index >= FURNACE_IN:
             self.furnace["counts"][index - FURNACE_IN] = count
             return
@@ -143,6 +161,9 @@ class Inventory:
             self.main_counts[index - 9] = count
 
     def set(self, index, block):
+        if index in ARMOR_INDEXES:
+            self.armor[index - ARMOR] = block
+            return
         if index >= FURNACE_IN:
             self.furnace["slots"][index - FURNACE_IN] = block
             return
@@ -157,6 +178,9 @@ class Inventory:
         shift = pygame.key.get_mods() & pygame.KMOD_SHIFT
         for i in self.slots():
             if self.slot_rect(i).collidepoint(pos):
+                if i in ARMOR_INDEXES and self.held != AIR:
+                    if ARMOR_TYPE.get(self.held) != ARMOR_SLOTS[i - ARMOR]:
+                        return          # wrong item for this slot, only armor that corresponds to its respective slot
                 if i == RESULT:             # the result slot is take-only
                     self.craft_all() if shift else self.take_result()
                 elif shift and button == 1:
@@ -238,7 +262,7 @@ class Inventory:
     def swap_with_hotbar(self, pos, n):
         # hover a slot and press 1-9: swap it with that hotbar slot
         for i in self.slots():
-            if self.slot_rect(i).collidepoint(pos) and i not in (RESULT, FURNACE_OUT):
+            if self.slot_rect(i).collidepoint(pos) and i not in (RESULT, FURNACE_OUT) and i not in ARMOR_INDEXES:
                 block, count = self.get(i), self.get_count(i)
                 self.set(i, self.get(n))
                 self.set_count(i, self.get_count(n))

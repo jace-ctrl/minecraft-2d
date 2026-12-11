@@ -199,8 +199,6 @@ class Player:
             self.crouching = False
             self.set_height(PLAYER_HEIGHT)
 
-        speed = CROUCH_SPEED if (self.crouching or in_water) else PLAYER_SPEED
-            
         in_water = world.touching_block(self.rect, WATER)
         self.in_water = in_water
         land_jump = math.sqrt(7 ** 2 + 2 * 0.5 * TILE_SIZE * self.jump_bonus)   # NEW

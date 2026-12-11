@@ -64,8 +64,8 @@ class World:
     def update(self, first_col, last_col):
         for y in range(self.rows):
             for x in range(first_col, last_col):
-                uncovered = self.block_at(x, y - 1) != AIR or self.block_at(x, y - 1) != TORCH
-                if uncovered and self.block_at(x, y) == GRASS:
+                covered = self.block_at(x, y - 1) != AIR or self.block_at(x, y - 1) != TORCH
+                if covered and self.block_at(x, y) == GRASS:
                     self.grid[y][x] = DIRT
                 if self.block_at(x, y) in NEED_SUPPORT and self.block_at(x, y + 1) in NON_SOLID or self.block_at(x, y + 1) == AIR:
                     self.grid[y][x] = AIR
@@ -101,12 +101,23 @@ class World:
         self.fill_oceans(grid)
         self.carve_caves(grid)
         self.plant_trees(grid, self.column_biome)
-        self.goalx = random.randint(0,WORLD_COLS - 1)
-        self.goaly = random.randint(0,WORLD_ROWS -1)
-        grid[self.goaly][self.goalx] = GOAL
+        self.place_goal(grid)
         print(self.goalx, ", ", self.goaly)
         return grid
 
+
+    def place_goal(self, grid):
+        # Keep away from the world edges and bedrock so the 3x3 room always fits
+        self.goalx = self.rng.randint(2, self.cols - 3)
+        top = self.heights[self.goalx] + 3            # a few blocks below the surface
+        bottom = self.rows - BEDROCK_ROWS - 2         # room's floor stays above bedrock
+        self.goaly = self.rng.randint(min(top, bottom), bottom)
+        # Hollow out a 3x3 room with the goal in the middle
+        for row in range(self.goaly - 1, self.goaly + 2):
+            for col in range(self.goalx - 1, self.goalx + 2):
+                grid[row][col] = AIR
+        grid[self.goaly][self.goalx] = GOAL
+    
     
     def win(self):
         if self.grid[self.goaly][self.goalx] != 13:
@@ -275,7 +286,7 @@ class World:
                 # each chunk gets its own rng, so the same seed always gives the same ores
                 rng = random.Random(f"{self.seed}-{chunk}")
                 self.population(self.grid, rng, first_col, last_col)
-            self.update(first_col, last_col)
+            #self.update(first_col, last_col)
 
     def add_border_walls(self, grid):
         if not BORDER_WALL:

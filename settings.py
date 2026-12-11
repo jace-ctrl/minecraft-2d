@@ -92,7 +92,7 @@ BLOCK_TEXTURES = {
     CRAFTING_TABLE: "crafting_table",
     FURNACE: "furnace/furnace_unlit",
     LADDER: "ladder",
-    PLATFORM: "woodplank",
+    PLATFORM: "platform",
 }
 
 # List of ores to pull from for population
@@ -187,6 +187,14 @@ JUMP_BERRY = 119
 JUMP_BERRY2 = 120
 SPEED_BERRY = 121
 SPEED_BERRY2 = 122
+IRON_HELMET = 123
+IRON_CHESTPLATE = 124
+IRON_LEGGINGS = 125
+IRON_BOOTS = 126
+DIAMOND_HELMET = 127
+DIAMOND_CHESTPLATE = 128
+DIAMOND_LEGGINGS = 129
+DIAMOND_BOOTS = 130
 
 # How much hunger each food gives back
 FOOD_VALUES = {
@@ -219,6 +227,14 @@ BLOCK_NAMES.update({
     JUMP_BERRY2: "Jump Berry II",
     SPEED_BERRY: "Speed Berry I",
     SPEED_BERRY2: "Speed Berry II",
+    DIAMOND_HELMET: "Diamond Helmet",
+    DIAMOND_CHESTPLATE: "Diamond Chestplate",
+    DIAMOND_LEGGINGS: "Diamond Leggings",
+    DIAMOND_BOOTS: "Diamond Boots",
+    IRON_HELMET: "Iron Helmet",
+    IRON_CHESTPLATE: "Iron Chestplate",
+    IRON_LEGGINGS: "Iron Leggings",
+    IRON_BOOTS: "Iron Boots",
     })
 
 ITEM_TEXTURES = {
@@ -244,6 +260,14 @@ ITEM_TEXTURES = {
     JUMP_BERRY2: "food/porkchop/cooked_porkchop",
     SPEED_BERRY: "food/porkchop/cooked_porkchop",
     SPEED_BERRY2: "food/porkchop/cooked_porkchop",
+    IRON_HELMET: "armor/iron_helm",
+    IRON_CHESTPLATE: "armor/iron_chest",
+    IRON_LEGGINGS: "armor/iron_pant",
+    IRON_BOOTS: "armor/iron_boots",
+    DIAMOND_HELMET: "armor/diamond_helm",
+    DIAMOND_CHESTPLATE: "armor/diamond_chest",
+    DIAMOND_LEGGINGS: "armor/diamond_pant",
+    DIAMOND_BOOTS: "armor/diamond_boots",
 }
 
 # What a block gives you when mined, if not itself
@@ -259,6 +283,29 @@ TOOL_LEVELS = {
     STONE_PICKAXE: 2,
     IRON_PICKAXE: 3,
     DIAMOND_PICKAXE: 4,
+}
+
+ARMOR_SLOTS = ["helmet", "chestplate", "leggings", "boots"]
+ARMOR_TYPE = {
+    IRON_HELMET: "helmet",
+    IRON_CHESTPLATE: "chestplate",
+    IRON_LEGGINGS: "leggings",
+    IRON_BOOTS: "boots",
+    DIAMOND_HELMET: "helmet",
+    DIAMOND_CHESTPLATE: "chestplate",
+    DIAMOND_LEGGINGS: "leggings",
+    DIAMOND_BOOTS: "boots",
+}
+
+ARMOR_LEVELS = {
+    IRON_HELMET: 1,
+    IRON_CHESTPLATE: 3,
+    IRON_LEGGINGS: 2,
+    IRON_BOOTS: 1,
+    DIAMOND_HELMET: 2,
+    DIAMOND_CHESTPLATE: 6,
+    DIAMOND_LEGGINGS: 4,
+    DIAMOND_BOOTS: 2,
 }
 
 # The tool level a block needs. Anything not listed needs 0 (fist).
@@ -343,19 +390,23 @@ HUNGER_TICK = 4 * FPS           # how often you heal (full) or starve (empty)
 # Mobs
 PIG = 0 
 ZOMBIE = 1
+BOSS = 2
 MOB_CAP = 10
 SPAWN_CHANCE = 1
 MOB_WIDTHS = {
     PIG: 45,
-    ZOMBIE: 32
+    ZOMBIE: 32,
+    BOSS: 32,
 }
 MOB_LENGTHS = {
     PIG: 32,
     ZOMBIE: 60,
+    BOSS: 60,
 }
 MOB_SPEEDS = {
     PIG: 2,
     ZOMBIE: 2,
+    BOSS: 3,
 }
 SPAWN_RATES = {
     PIG: 100,
@@ -363,10 +414,12 @@ SPAWN_RATES = {
 MOB_HEALTHS = {
     PIG: 10,
     ZOMBIE: 20,
+    BOSS: 150,
 }
 MOB_TEXTURES = {
     PIG: "pig",
     ZOMBIE: "zombie",
+    BOSS: "zombie"
 }
 MOB_BIOMES = {
     PIG: [GRASS],
@@ -379,6 +432,27 @@ HOSTILE = {
 MOB_DROPS = {
     PIG: (PORKCHOP, 1, 3),
 }
+MOB_SCALES = {
+    BOSS: 1.5,
+}
+MOB_DAMAGE = {BOSS: 5}
+
+# Boss attacks
+BOSS_ATTACK_RANGE = 15 * TILE_SIZE       # only attacks when you're this close (sideways)
+FIREBALL_SPEED = 0.9                       # pixels per frame
+FIREBALL_SIZE = 16
+FIREBALL_DAMAGE = 3
+FIREBALL_LIFETIME = 50 * FPS              # disappears after 4 seconds
+FIREBALL_COOLDOWN = 3 * FPS              # one fireball every 2 seconds
+BOSS_JUMP_TIME = (3 * FPS, 6 * FPS)      # random wait between jumps
+SLAM_CHANCE = 0.5                        # chance a jump becomes a ground slam
+SLAM_RANGE = 8 * TILE_SIZE
+SLAM_DAMAGE = 6
+SUMMON_COOLDOWN = 10 * FPS               # tries to summon zombies every 10 seconds
+MAX_MINIONS = 4
+
+CRACK_TIME = 2 * FPS        # how long the cracks stay before fully fading
+CRACK_SPREAD_SPEED = 0.5    # tiles per frame the crack travels outward
 
 # How many seconds each block takes to break
 BREAK_TIMES = {
