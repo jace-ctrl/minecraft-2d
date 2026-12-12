@@ -483,7 +483,7 @@ KEY = {
     "s": SAND,
     "D": DIAMOND_ITEM,
     "A": ARROW,
-    "R": REDSTONE_ITEM,
+    "r": REDSTONE_ITEM,
     "|": STICK,
     "G": GLASS,
     "a": COMPASS_ARROW,
@@ -603,24 +603,24 @@ recipe(PLATFORM, 2,
        "P")
 
 recipe(JUMP_BERRY, 1,
-       " l "
-       "lDl"
+       " l ",
+       "lDl",
        " l ")
 
 recipe(JUMP_BERRY2, 1,
-       "DlD"
-       "lJl"
+       "DlD",
+       "lJl",
        "DlD")
 
 recipe(SPEED_BERRY, 1,
-       " l "
-       "lRl"
+       " l ",
+       "lrl",
        " l ")
 
 recipe(SPEED_BERRY2, 1,
-       "RlR"
-       "lZl"
-       "RlR")
+       "rlr",
+       "lZl",
+       "rlr")
 
 # SMELTING: what each input turns into in a furnace
 SMELTING = {
