@@ -227,8 +227,8 @@ class Mob:
         left, top = spot.x - camera.x, spot.y - camera.y
         pygame.draw.lines(screen, color, True, [(left + x, top + y) for x, y in points], 2)
 
-def make_crack_image():
-    # A few jagged dark lines running down from the top edge of a tile
+def make_crack_image(self):
+# A few jagged dark lines running down from the top edge of a tile
     surf = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
     for _ in range(random.randint(2, 3)):                # 2-3 branches
         px, py = random.randint(6, TILE_SIZE - 6), 0
@@ -248,7 +248,7 @@ class SlamCrack:
         self.tiles = []   # (col, row, image)
         for col in range(self.center_col - reach, self.center_col + reach + 1):
             if 0 <= col < world.cols and world.is_solid(col, floor_row):
-                self.tiles.append((col, floor_row, make_crack_image()))
+                self.tiles.append((col, floor_row, make_crack_image(self)))
 
     def update(self):
         # Returns False once the cracks have fully faded

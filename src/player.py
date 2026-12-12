@@ -368,8 +368,9 @@ class Player:
 
 
     def draw_hud(self, screen, hotbar):
-        # Hearts sit just above the left end of the hotbar. 1 heart = 2 health.
-        y = hotbar.y - 24
+        # Hearts sit beside the hotbar: above it at the bottom, below it at the top.
+        at_top = hotbar.y < screen.get_height() // 2
+        y = (hotbar.y + hotbar.image.get_height() + 34) if at_top else (hotbar.y - 24)
         for i in range(MAX_HEALTH // 2):
             x = hotbar.x + i * 22
             hp = self.health - i * 2     # how much of this heart is left
@@ -380,10 +381,11 @@ class Player:
             else:
                 name = "empty_heart"
             screen.blit(self.heart_images[name], (x, y))
-        # Air bubbles above the hearts, only while underwater
+        # Keep air bubbles beside the hearts, only while underwater.
         if self.air < MAX_AIR:
             for i in range(math.ceil(10 * self.air / MAX_AIR)):
-                screen.blit(self.bubble_image, (hotbar.x + 1 + i * 22, y - 22))
+                bubble_y = y + 22 if at_top else y - 22
+                screen.blit(self.bubble_image, (hotbar.x + 1 + i * 22, bubble_y))
         # Hunger bar: right end of the hotbar, filling from right to left
         right = hotbar.x + hotbar.image.get_width()
         for i in range(MAX_HUNGER // 2):

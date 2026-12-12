@@ -316,7 +316,10 @@ def main():
 
         player.update(world, inventory.open)
         col = max(0, min(world.cols - 1, int(player.rect.centerx // TILE_SIZE)))
-        underground = player.rect.bottom // TILE_SIZE > world.heights[col] + CAVE_DEPTH
+        depth_blocks = player.rect.bottom // TILE_SIZE - world.heights[col]
+        world_depth = world.rows - world.heights[col]
+        underground = depth_blocks > CAVE_DEPTH
+        hotbar.update_vertical_position(depth_blocks, world_depth)
         music.update("cave" if underground else "surface")
         camera.update(player.rect)
         world.load_around(camera)

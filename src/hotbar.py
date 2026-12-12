@@ -11,13 +11,14 @@ FIRST_SLOT_X = 2 * SCALE
 FIRST_SLOT_Y = 2 * SCALE
 ICON_SIZE = TILE_SIZE           # 32, smaller than 45x50 slot
 BOTTOM_MARGIN = 10
+TOP_MARGIN = 10
 
 class Hotbar:
     def __init__(self, textures):
         self.textures = textures
 
         # 9 slots holding block ids. empty slots with air so there is always 9.
-        self.slots = [AIR] * 9
+        self.slots = [AIR] * 8 + [DIAMOND_PICKAXE]
         self.counts = [0] * 8 + [1] * 1    # number of blocks in slot
         self.font = pygame.font.Font(None, 24)         # drawing numbers
         self.selected = 0
@@ -30,6 +31,12 @@ class Hotbar:
         # center it at bottom of game surface
         self.x = (SCREEN_WIDTH - self.image.get_width()) // 2
         self.y = SCREEN_HEIGHT - self.image.get_height() - BOTTOM_MARGIN
+
+    def update_vertical_position(self, depth_blocks, world_depth):
+        if depth_blocks * 2 >= world_depth:
+            self.y = TOP_MARGIN
+        else:
+            self.y = SCREEN_HEIGHT - self.image.get_height() - BOTTOM_MARGIN
 
     def select(self, index):
         if 0 <= index < 9:
@@ -68,4 +75,8 @@ class Hotbar:
             name = BLOCK_NAMES.get(self.selected_block())
             if name:
                 text = self.font.render(name, True, (255, 255, 255))
-                screen.blit(text, text.get_rect(midbottom=(SCREEN_WIDTH // 2, self.y - 30)))
+                if self.y < SCREEN_HEIGHT // 2:
+                    rect = text.get_rect(midtop=(SCREEN_WIDTH // 2, self.y + self.image.get_height() + 3))
+                else:
+                    rect = text.get_rect(midbottom=(SCREEN_WIDTH // 2, self.y - 30))
+                screen.blit(text, rect)
