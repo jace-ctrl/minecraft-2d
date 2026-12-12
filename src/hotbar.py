@@ -18,7 +18,7 @@ class Hotbar:
         self.textures = textures
 
         # 9 slots holding block ids. empty slots with air so there is always 9.
-        self.slots = [AIR] * 8 + [DIAMOND_PICKAXE]
+        self.slots = [AIR] * 9
         self.counts = [0] * 8 + [1] * 1    # number of blocks in slot
         self.font = pygame.font.Font(None, 24)         # drawing numbers
         self.selected = 0
