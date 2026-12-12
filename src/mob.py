@@ -18,7 +18,7 @@ from settings import (
 )
 #
 
-def load_mob_anims(name, scale=1):
+def load_mob_anims(name, scale: float = 1.0):
     # Sheets rendered from art/mobs.blend (see art/render_mobs.py), same format
     # as the player's: one row of right-facing frames, described by anims.json.
     folder = f"public/textures/mobs/{name}/"
