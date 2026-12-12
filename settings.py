@@ -555,7 +555,7 @@ recipe(COMPASS_ARROW, 1,
 
 recipe(COMPASS_SHELL, 1,
         "DID",
-        "IRI",
+        "IrI",
         "DID")
 
 recipe(STICK, 4,
