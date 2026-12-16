@@ -30,8 +30,23 @@ pygame.image.save(crop(zom, 10, 15, 8, 22), out + "zombie_body.png")
 pygame.image.save(crop(zom, 0, 15, 8, 22), out + "zombie_arm.png")
 pygame.image.save(crop(zom, 8, 37, 8, 23), out + "zombie_leg.png")
 
+# --- zombie king: same body plan as the zombie, crown is its own part ---
+king = pygame.image.load("public/textures/mobs/zombieking/zombieking.png")
+pygame.image.save(crop(king, 8, 0, 16, 5), out + "king_crown.png")
+khead = crop(king, 8, 5, 16, 10)
+hair, skin = king.get_at((8, 5)), king.get_at((12, 5))
+khead.fill(skin, (3, 2, 3, 2))          # drop the far eye
+khead.fill(hair, (0, 0, 5, 6))          # hair covers the back of the head
+pygame.image.save(khead, out + "king_head.png")
+# robe seen from the side: red at the back, the white trim at the front
+pygame.image.save(pygame.transform.flip(crop(king, 16, 15, 8, 23), True, False), out + "king_body.png")
+pygame.image.save(crop(king, 0, 15, 8, 23), out + "king_arm.png")
+pygame.image.save(crop(king, 8, 38, 8, 22), out + "king_leg.png")
+fire = pygame.image.load("public/textures/mobs/zombieking/fireball.png")
+pygame.image.save(pygame.transform.scale(fire, (10, 10)), out + "king_fireball.png")
+
 # darker copies for the limbs on the far side of the body
-for name in ["pig_leg_back", "pig_leg_front", "zombie_arm", "zombie_leg"]:
+for name in ["pig_leg_back", "pig_leg_front", "zombie_arm", "zombie_leg", "king_arm", "king_leg"]:
     img = pygame.image.load(out + name + ".png")
     img.fill((170, 170, 170, 255), special_flags=pygame.BLEND_RGBA_MULT)
     pygame.image.save(img, out + name + "_far.png")

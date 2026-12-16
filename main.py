@@ -15,6 +15,7 @@ from settings import (
     OUTLINE_COLOR, BAD_OUTLINE_COLOR, TILE_SIZE, AIR, REACH, SPAWN_CHANCE, WATER, SPEED_BERRY2,
     REPLACEABLE, TOOL_LEVELS, MOB_HEALTHS,
     BLOCK_LEVELS, GOAL, COMPASS, BLOCK_HARDNESS, DEFAULT_HARDNESS, PICKAXE_BLOCKS, PICKAXE_SPEED,
+    AXE_BLOCKS, AXE_SPEED,
     CRAFTING_TABLE, ITEM_TEXTURES, SWORD_DAMAGE, FIST_DAMAGE, JUMP_BERRY, BOSS,
     MOB_DROPS, MOB_SPAWN_SCREENS, FOOD_VALUES, CAVE_DEPTH, FURNACE, BLOCK_DROPS, JUMP_BERRY2,
 )
@@ -75,6 +76,8 @@ def break_frames(block, item):
     strong_enough = TOOL_LEVELS.get(item, 0) >= BLOCK_LEVELS.get(block, 0)
     if block in PICKAXE_BLOCKS and item in PICKAXE_SPEED and strong_enough:
         seconds /= PICKAXE_SPEED[item]
+    elif block in AXE_BLOCKS and item in AXE_SPEED:
+        seconds /= AXE_SPEED[item]
     return max(1, int(seconds * FPS))
 
 def supports(world, col, row):
@@ -364,6 +367,7 @@ def main():
             mobs = [m for m in mobs
                 if m.health > 0 and (m is boss or abs(m.rect.centerx - player.rect.centerx) < far * TILE_SIZE)]
         world.update_water()
+        world.update_sand()
         for f in furnaces.values():
             tick_furnace(f)
         # 1. Draw the game at its normal size onto game_surface

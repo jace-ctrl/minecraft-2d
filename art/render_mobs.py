@@ -7,7 +7,7 @@ import numpy as np
 ROOT = "/Users/jacemougne/Developer/minecraft_final_collab/"
 tmp = tempfile.mkdtemp()
 
-for scene_name, mob in [("Pig", "pig"), ("Zombie", "zombie")]:
+for scene_name, mob in [("Pig", "pig"), ("Zombie", "zombie"), ("ZombieKing", "zombieking")]:
     sc = bpy.data.scenes[scene_name]
     w, h = sc.render.resolution_x, sc.render.resolution_y
     out_dir = ROOT + f"public/textures/mobs/{mob}/"

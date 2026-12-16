@@ -1,4 +1,4 @@
-# Builds the pig and zombie as flat cut-out rigs in Blender and keys their
+# Builds the pig, zombie and zombie king as flat cut-out rigs in Blender and keys their
 # animations. Run inside Blender: exec(open(".../art/build_mobs.py").read())
 # Every animation sits on the timeline after a marker with its name;
 # art/render_mobs.py renders those ranges into the game's sprite sheets.
@@ -80,9 +80,10 @@ def empty(sc, name, at):
     return ob
 
 
-def key_anims(sc, parts, anims):
-    """anims: list of (name, frames, fps, loop, pose(i, n) -> {part: (dx, dz, deg)}).
-    deg is counter-clockwise as seen by the camera."""
+def key_anims(sc, parts, anims, hidden=()):
+    """anims: list of (name, frames, fps, loop, pose(i, n) -> {part: (dx, dz, deg[, scale])}).
+    deg is counter-clockwise as seen by the camera. Parts in `hidden` have
+    scale 0 unless a pose shows them."""
     rest = {k: ob.location.copy() for k, ob in parts.items()}
     meta = {}
     start = 1
@@ -92,11 +93,13 @@ def key_anims(sc, parts, anims):
         for i in range(n):
             p = pose(i, n)
             for k, ob in parts.items():
-                dx, dz, deg = p.get(k, (0, 0, 0))
+                dx, dz, deg, *scale = p.get(k, (0, 0, 0, 0) if k in hidden else (0, 0, 0))
                 ob.location = rest[k] + type(rest[k])((dx * PX, 0, dz * PX))
                 ob.rotation_euler = (0, -math.radians(deg), 0)
+                ob.scale = [scale[0] if scale else 1] * 3
                 ob.keyframe_insert("location", frame=start + i)
                 ob.keyframe_insert("rotation_euler", frame=start + i)
+                ob.keyframe_insert("scale", frame=start + i)
         start += n + GAP
     sc.frame_start, sc.frame_end = 1, start
     sc["anims"] = json.dumps(meta)
@@ -201,5 +204,158 @@ def build_zombie():
     return sc
 
 
+# ---------------- ZOMBIE KING (side view, facing right, 60 tall) ----------------
+def build_zombieking():
+    sc = make_scene("ZombieKing", 72, 80)     # extra headroom for the flying crown
+    root = empty(sc, "king_root", (0, 0))
+    body = part(sc, "king_body", "king_body", (4, 23), (0, 22), root)
+    head = part(sc, "king_head", "king_head", (8, 10), (0, 23), body)
+    crown = part(sc, "king_crown", "king_crown", (8, 5), (0, 10), head, -0.05)
+    arms, legs = {}, {}
+    for side, d in [("near", -0.3), ("far", 0.3)]:
+        tail = "" if side == "near" else "_far"
+        arms["arm_" + side] = part(sc, f"king_arm_{side}", "king_arm" + tail, (4, 2), (0, 21), body, d)
+        legs["leg_" + side] = part(sc, f"king_leg_{side}", "king_leg" + tail, (4, 0), (0, 22), root, d / 3)
+    # fireball sits in the near hand during the cast, hidden the rest of the time
+    fireball = part(sc, "king_fireball", "king_fireball", (5, 5), (0, -20), arms["arm_near"], -0.05)
+    parts = {"root": root, "body": body, "head": head, "crown": crown, "fireball": fireball, **arms, **legs}
+
+    def idle(i, n):
+        # stands tall, chin up, puffs out his chest now and then
+        s = S(TAU * i / n)
+        puff = 1 if i in (3, 4, 5) else 0
+        return {"arm_near": (0, 0, 4 * s), "arm_far": (0, 0, -4 * s),
+                "body": (0, puff, -3 * puff), "head": (0, 0, 6 * puff)}
+
+    def walk(i, n):
+        # royal march: stiff legs, big arm swing, nose in the air
+        s = S(TAU * i / n)
+        return {"leg_near": (0, 0, 22 * s), "leg_far": (0, 0, -22 * s),
+                "arm_near": (0, 0, -30 * s), "arm_far": (0, 0, 30 * s),
+                "head": (0, 0, 5), "root": (0, round(abs(s)), 0)}
+
+    def idle_goofy(i, n):
+        # the crown pops off, does a flip, and lands back on his head
+        up = [0, 4, 9, 12, 12, 9, 4, 0][i]
+        return {"crown": (0, up, -360 * i / n), "head": (0, 0, 15 * up / 12),
+                "arm_near": (0, 0, 150 * up / 12), "arm_far": (0, 0, 140 * up / 12),
+                "body": (0, -1 if i in (0, 7) else 0, 0)}
+
+    def walk_goofy(i, n):
+        # tantrum stomp: raise-the-roof arms, crown hopping on every step
+        s = S(TAU * i / n)
+        pump = 160 if i % 2 == 0 else 120
+        return {"leg_near": (0, 0, 40 * max(0, s)), "leg_far": (0, 0, 40 * max(0, -s)),
+                "arm_near": (0, 0, pump), "arm_far": (0, 0, pump - 15),
+                "body": (0, 0, -6 * S(2 * TAU * i / n)),
+                "head": (0, 0, 12 * S(2 * TAU * i / n)),
+                "crown": (0, 3 * abs(S(2 * TAU * i / n + 1)), -20 * S(2 * TAU * i / n)),
+                "root": (0, 3 * abs(s), 0)}
+
+    # ---- boss moves (play once unless noted) ----
+    def cast(i, n):
+        # winds back, a fireball grows in his hand, hurls it forward
+        arm = [0, -40, -90, -130, -140, 40, 95, 80][i]
+        lean = [0, 3, 6, 9, 10, -8, -12, -6][i]
+        ball = [0, 0.4, 0.7, 1, 1.2, 0, 0, 0][i]
+        return {"arm_near": (0, 0, arm), "arm_far": (0, 0, 60 if i < 5 else -20),
+                "body": (0, 0, lean), "head": (0, 0, -lean / 2),
+                "leg_near": (0, 0, -lean), "fireball": (0, 0, 0, ball)}
+
+    def slam(i, n):
+        # jumps with both fists up and smashes the ground
+        up = [0, -2, 4, 9, 6, -2, -3, -1][i]
+        arms = [0, 120, 170, 175, 150, 70, 60, 40][i]
+        lean = [0, 4, 8, 6, -6, -14, -12, -6][i]
+        tuck = [0, 15, 30, 30, 15, 0, 0, 0][i]
+        return {"root": (0, up, 0), "arm_near": (0, 0, arms), "arm_far": (0, 0, arms - 10),
+                "body": (0, 0, lean), "head": (0, 0, -lean), "leg_near": (0, 0, tuck),
+                "leg_far": (0, 0, -tuck / 2), "crown": (0, 2 if i in (3, 4) else 0, 0)}
+
+    def summon(i, n):
+        # loops: arms up to the sky, shaking, calling his minions
+        s = S(TAU * i / n)
+        shake = 1 if i % 2 else -1
+        return {"arm_near": (0, 0, 150 + 8 * s), "arm_far": (0, 0, 170 - 8 * s),
+                "head": (0, 0, 20), "body": (shake, 0, 4), "crown": (0, 1 if i % 4 == 0 else 0, 0)}
+
+    def roar(i, n):
+        # boss intro / enrage: arms spread, head back, whole body shaking
+        t = min(i, 3) / 3
+        shake = (1 if i % 2 else -1) if i >= 3 else 0
+        return {"arm_near": (0, 0, 70 * t), "arm_far": (0, 0, -70 * t),
+                "head": (0, 0, 25 * t), "body": (shake, 0, 8 * t),
+                "crown": (0, 2 if i in (4, 6) else 0, 0)}
+
+    def death(i, n):
+        # staggers, topples over backwards, crown rolls off
+        fall = [0, 0, 5, 18, 40, 65, 85, 90][i]
+        return {"root": (30 * fall / 90, 0, fall), "head": (0, 0, [0, -15, 10, 0, 0, 0, 0, 0][i]),
+                "arm_near": (0, 0, [0, 40, 80, 110, 90, 60, 30, 20][i]),
+                "arm_far": (0, 0, [0, 30, 60, 90, 70, 40, 20, 10][i]),
+                "crown": ([0, 0, 0, 0, -1, -3, -5, -5][i], [0, 2, 4, 6, 7, 6, 5, 5][i],
+                          [0, 10, 30, 0, -40, -70, -90, -90][i])}
+
+    # ---- goofy boss moves ----
+    def cast_goofy(i, n):
+        # big pitcher's wind-up... then the fireball burns his hand, ow ow ow
+        p = cast(i, n)
+        p["leg_near"] = (0, 0, [0, 30, 70, 80, 40, 0, 0, 0][i])
+        if i >= 6:
+            p["arm_near"] = (0, 0, 160 if i == 6 else 120)
+            p["head"] = (0, 0, -20)
+            p["root"] = (0, 2, 0)
+        return p
+
+    def slam_goofy(i, n):
+        # jumps up... and lands on his butt
+        up = [0, -2, 5, 10, 4, -16, -17, -16][i]
+        legs = [0, 20, 45, 60, 80, 90, 95, 90][i]
+        arms = [0, 120, 170, 175, 160, 130, 150, 130][i]
+        return {"root": (0, up, 0), "leg_near": (0, 0, legs), "leg_far": (0, 0, legs - 10),
+                "arm_near": (0, 0, arms), "arm_far": (0, 0, arms + 10),
+                "body": (0, 0, [0, 0, 5, 8, 10, 12, 14, 12][i]),
+                "crown": (0, [0, 0, 1, 3, 6, 10, 6, 1][i], [0, 0, 0, 0, 30, 90, 150, 180][i])}
+
+    def summon_goofy(i, n):
+        # loops: summons his minions by dabbing, left, right, left, right
+        left = (i // 2) % 2 == 0
+        return {"arm_near": (0, 0, 135 if left else 45), "arm_far": (0, 0, 45 if left else 135),
+                "head": (0, -1, -30 if left else 20), "body": (0, 0, 6 if left else -6),
+                "crown": (0, 1 if i % 2 else 0, -10 if left else 10)}
+
+    def roar_goofy(i, n):
+        # tries to roar, flexes instead; the crown can't take it
+        flex = [0, 90, 150, 90, 150, 90, 150, 90][i]
+        return {"arm_near": (0, 0, flex), "arm_far": (0, 0, flex - 20),
+                "body": (0, 1 if flex == 150 else 0, -4 if flex == 150 else 0),
+                "head": (0, 0, 10 * (i % 2)),
+                "crown": (0, [0, 2, 6, 3, 8, 4, 10, 0][i], [0, 0, 20, -10, 40, -20, 60, 0][i])}
+
+    def death_goofy(i, n):
+        # way too dramatic: clutches his heart, spins, faceplants, legs twitch
+        fall = [0, 0, 0, 0, -20, -55, -85, -90][i]
+        twitch = 25 if i == 7 else 0
+        return {"root": ([0, 2, -2, 2, -8, -18, -26, -30][i], 0, fall),
+                "body": (0, 0, [0, -10, 10, -10, 0, 0, 0, 0][i]),
+                "arm_near": (0, 0, [0, 110, 120, 110, 90, 50, 20, 10][i]),
+                "arm_far": (0, 0, [0, 60, -60, 60, 70, 40, 20, 10][i]),
+                "head": (0, 0, [0, 20, -20, 30, 0, 0, 0, 0][i]),
+                "leg_near": (0, 0, -twitch), "leg_far": (0, 0, twitch // 2),
+                "crown": (0, [0, 0, 2, 0, 4, 6, 3, 1][i], [0, 0, 0, 0, 40, 90, 120, 90][i])}
+
+    key_anims(sc, parts, [("idle", 8, 6, True, idle), ("walk", 8, 10, True, walk),
+                          ("idle_goofy", 8, 8, True, idle_goofy), ("walk_goofy", 8, 12, True, walk_goofy),
+                          ("cast", 8, 12, False, cast), ("slam", 8, 12, False, slam),
+                          ("summon", 8, 8, True, summon), ("roar", 8, 10, False, roar),
+                          ("death", 8, 8, False, death),
+                          ("cast_goofy", 8, 12, False, cast_goofy), ("slam_goofy", 8, 12, False, slam_goofy),
+                          ("summon_goofy", 8, 8, True, summon_goofy), ("roar_goofy", 8, 10, False, roar_goofy),
+                          ("death_goofy", 8, 8, False, death_goofy)],
+              hidden=("fireball",))
+    return sc
+
+
 build_pig()
 build_zombie()
+build_zombieking()

@@ -10,7 +10,7 @@ from settings import (
     BEDROCK_ROWS, BORDER_WALL, LEAVES, DIAMOND, WATER, WATER_FLOW_DELAY, WATER_SPREAD, SEA_LEVEL,
     MAX_LIGHT, SUNLIGHT, LIGHT_FALLOFF_AIR, LIGHT_FALLOFF_SOLID, LIGHT_SOURCES, ORES, IRON, COAL, 
     CHUNK_COLS, LOAD_SCREENS, WATER_MAX, GOAL, TRANSPARENT, REDSTONE_MIN_ROW, REDSTONE, NON_SOLID, DIRT,
-    SAND, NEED_SUPPORT, TORCH
+    SAND, NEED_SUPPORT, TORCH, SAND_FALL_DELAY
 )
 
 
@@ -54,6 +54,8 @@ class World:
         self.grid = self.generate()
         self.loaded_chunks = set()   # chunks that already have their ores
         self.setup_water()
+        self.falling_sand = set()    # sand tiles with air under them
+        self.sand_timer = 0
         self.textures = load_textures()
         self.shades = make_shades()
         self.light = []
@@ -64,10 +66,10 @@ class World:
     def update(self, first_col, last_col):
         for y in range(self.rows):
             for x in range(first_col, last_col):
-                covered = self.block_at(x, y - 1) != AIR or self.block_at(x, y - 1) != TORCH
-                if covered and self.block_at(x, y) == GRASS:
+                # same rule as set_block: grass under a solid block turns to dirt
+                if self.block_at(x, y) == GRASS and self.is_solid(x, y - 1):
                     self.grid[y][x] = DIRT
-                if self.block_at(x, y) in NEED_SUPPORT and self.block_at(x, y + 1) in NON_SOLID or self.block_at(x, y + 1) == AIR:
+                if self.block_at(x, y) in NEED_SUPPORT and (self.block_at(x, y + 1) in NON_SOLID or self.block_at(x, y + 1) == AIR):
                     self.grid[y][x] = AIR
                 if self.block_at(x, y) == SAND and self.block_at(x, y + 1) == AIR:
                     self.grid[y][x] = AIR
@@ -338,6 +340,10 @@ class World:
         for c, r in ((col - 1, row), (col + 1, row), (col, row - 1)):
             if self.block_at(c, r) == WATER:
                 self.active_water.add((c, r))
+        # Sand here (just placed) or right above (just lost its support) starts falling
+        for r in (row, row - 1):
+            if self.block_at(col, r) == SAND and self.block_at(col, r + 1) == AIR:
+                self.falling_sand.add((col, r))
         # Light only travels MAX_LIGHT tiles, so only nearby columns can change
         self.compute_light(col - MAX_LIGHT, col + MAX_LIGHT)
 
@@ -369,6 +375,21 @@ class World:
         self.grid[row][col] = WATER
         self.water_level[row][col] = level
         self.active_water.add((col, row))   # the new water flows next step
+
+    def update_sand(self):
+        # Call once per frame. Each falling sand drops one tile every SAND_FALL_DELAY frames.
+        self.sand_timer += 1
+        if self.sand_timer < SAND_FALL_DELAY or not self.falling_sand:
+            return
+        self.sand_timer = 0
+        todo = self.falling_sand
+        self.falling_sand = set()
+        # bottom first, so a stack of sand falls together
+        for col, row in sorted(todo, key=lambda t: -t[1]):
+            if self.block_at(col, row) == SAND and row + 1 < self.rows and self.block_at(col, row + 1) == AIR:
+                # set_block re-adds the sand (still falling) and any sand above it
+                self.set_block(col, row, AIR)
+                self.set_block(col, row + 1, SAND)
 
     def update_water(self):
         # Call once per frame. Water only moves every WATER_FLOW_DELAY frames.

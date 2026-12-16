@@ -195,6 +195,10 @@ DIAMOND_HELMET = 127
 DIAMOND_CHESTPLATE = 128
 DIAMOND_LEGGINGS = 129
 DIAMOND_BOOTS = 130
+WOOD_AXE = 131
+STONE_AXE = 132
+IRON_AXE = 133
+DIAMOND_AXE = 134
 
 # How much hunger each food gives back
 FOOD_VALUES = {
@@ -213,6 +217,10 @@ BLOCK_NAMES.update({
     STONE_PICKAXE: "Stone Pickaxe",
     IRON_PICKAXE: "Iron Pickaxe",
     DIAMOND_PICKAXE: "Diamond Pickaxe",
+    WOOD_AXE: "Wooden Axe",
+    STONE_AXE: "Stone Axe",
+    IRON_AXE: "Iron Axe",
+    DIAMOND_AXE: "Diamond Axe",
     WOOD_SWORD: "Wooden Sword",
     STONE_SWORD: "Stone Sword",
     IRON_SWORD: "Iron Sword",
@@ -243,6 +251,10 @@ ITEM_TEXTURES = {
     STONE_PICKAXE: "tools/pickaxe/stone_pickaxe",
     IRON_PICKAXE: "tools/pickaxe/iron_pickaxe",
     DIAMOND_PICKAXE: "tools/pickaxe/diamond_pickaxe",
+    WOOD_AXE: "tools/axe/wood_axe",
+    STONE_AXE: "tools/axe/stone_axe",
+    IRON_AXE: "tools/axe/iron_axe",
+    DIAMOND_AXE: "tools/axe/diamond_axe",
     COMPASS_ARROW: "other/arrow",
     COMPASS_SHELL: "other/case",
     COMPASS_PANE: "other/lens",
@@ -334,6 +346,15 @@ PICKAXE_SPEED = {
     IRON_PICKAXE: 6,
     DIAMOND_PICKAXE: 8,
     }
+# Blocks an axe speeds up
+AXE_BLOCKS = {WOOD, PLANK}
+# How many times faster each axe chops those blocks
+AXE_SPEED = {
+    WOOD_AXE: 2,
+    STONE_AXE: 4,
+    IRON_AXE: 6,
+    DIAMOND_AXE: 8,
+}
 
 # How much damage each weapon does. Anything else (fist, blocks) does FIST_DAMAGE.
 FIST_DAMAGE = 1
@@ -353,6 +374,7 @@ KNOCKBACK_FRICTION = 0.8    # how fast the push dies off (closer to 1 = slides f
 WATER_SPREAD = 5
 WATER_MAX = 8          # level of a full "source" block (oceans)
 WATER_FLOW_DELAY = 6   # frames between flow steps (lower = faster water)
+SAND_FALL_DELAY = 3    # frames per tile a sand block falls (lower = faster)
 
 # MUSIC (public/audio/<name>.ogg)
 MUSIC_VOLUME = 0.5
@@ -533,6 +555,26 @@ recipe(DIAMOND_PICKAXE, 1,
        "DDD",
        " | ",
        " | ")
+
+recipe(WOOD_AXE, 1,
+       "PP",
+       "P|",
+       " |")
+
+recipe(STONE_AXE, 1,
+       "SS",
+       "S|",
+       " |")
+
+recipe(IRON_AXE, 1,
+       "II",
+       "I|",
+       " |")
+
+recipe(DIAMOND_AXE, 1,
+       "DD",
+       "D|",
+       " |")
 
 recipe(COMPASS_PANE, 1,
        "IGI",
