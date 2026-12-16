@@ -72,6 +72,7 @@ class Mob:
         self.anim_info, self.frames = Mob.anims[self.type]
         self.anim = "idle"
         self.anim_time = 0       # game frames since the current animation started
+        self.action = None       # one-shot animation (boss attacks) that beats walk/idle
 
         self.facing_right = True
         self.health = MOB_HEALTHS[self.type]
@@ -180,15 +181,27 @@ class Mob:
 
         # walk while going somewhere (chasing / fleeing / wandering / knocked back)
         self.moving = bool(dx or self.vel_x)
-        name = "walk" if self.moving else "idle"
+        if self.action and self.anim_frame() >= self.anim_info[self.action]["frames"]:
+            self.action = None
+        name = self.action or ("walk" if self.moving else "idle")
         if name != self.anim:
             self.anim, self.anim_time = name, 0
         else:
             self.anim_time += 1
 
+    def play(self, name):
+        # Start a one-shot animation, if this mob has one by that name
+        if name in self.anim_info:
+            self.action = self.anim = name
+            self.anim_time = 0
+
+    def anim_frame(self):
+        # How many animation frames have gone by (each animation has its own fps)
+        return self.anim_time * self.anim_info[self.anim]["fps"] // FPS
+
     def current_frame(self):
         info = self.anim_info[self.anim]
-        index = self.anim_time * info["fps"] // FPS
+        index = self.anim_frame()
         index = index % info["frames"] if info["loop"] else min(index, info["frames"] - 1)
         return self.frames[self.anim][self.facing_right][index]
 
@@ -306,8 +319,21 @@ class Boss(Mob):
         self.jump_timer = random.randint(*BOSS_JUMP_TIME)
         self.summon_timer = SUMMON_COOLDOWN
         self.slamming = False
+        self.fireball_ready = False   # cast started, fireball leaves his hand mid-throw
+        self.play("roar")
+
+    def done_dying(self):
+        # main.py keeps a dead boss around until the death animation (+1s) has played
+        info = self.anim_info["death"]
+        return self.health <= 0 and self.anim_time >= info["frames"] * FPS // info["fps"] + FPS
 
     def update(self, world, player):
+        if self.health <= 0:
+            # shortcut: no physics while dying, so a boss killed mid-jump dies in the air
+            if self.action != "death":
+                self.play("death")
+            self.anim_time += 1
+            return
         was_in_air = not self.on_ground
         super().update(world, player)               # normal chasing + physics
         landed = was_in_air and self.on_ground      # True only on the frame we touch down
@@ -315,27 +341,30 @@ class Boss(Mob):
 
         # --- fireball ---
         self.fireball_timer -= 1
-        if self.fireball_timer <= 0 and near:
+        if self.fireball_timer <= 0 and near and not self.action:   # wait for the last move to finish
+            self.play("cast")
+            self.fireball_ready = True
+            self.fireball_timer = FIREBALL_COOLDOWN
+        # throw on frame 5 of the cast (or right away if another attack cut it short)
+        if self.fireball_ready and (self.action != "cast" or self.anim_frame() >= 5):
+            self.fireball_ready = False
             self.new_fireballs.append(
                 Fireball(self.rect.centerx, self.rect.centery - 20, *player.rect.center))
-            self.fireball_timer = FIREBALL_COOLDOWN
 
         # --- random jump (sometimes a slam) ---
         self.jump_timer -= 1
-        if self.jump_timer <= 0 and self.on_ground:
+        if self.jump_timer <= 0 and self.on_ground and not self.action:
             self.slamming = random.random() < SLAM_CHANCE
             self.vel_y = -JUMP_SPEED * (1.6 if self.slamming else 1.2)   # slams jump higher
             self.jump_timer = random.randint(*BOSS_JUMP_TIME)
+            if self.slamming:
+                self.play("slam")     # its smash frame lines up with the landing
 
+        # --- ground slam: cracks the floor, hurts you only if you're on the same floor ---
         if landed and self.slamming:
             self.slamming = False
             # the block under the boss's feet is the floor row
             self.new_cracks.append(SlamCrack(world, self.rect.centerx, int(self.rect.bottom // TILE_SIZE)))
-            same_floor = ...   # (keep the rest as it is)
-
-        # --- ground slam: hurts you only if you're standing on the same floor ---
-        if landed and self.slamming:
-            self.slamming = False
             same_floor = (player.on_ground
                           and abs(player.rect.bottom - self.rect.bottom) < TILE_SIZE // 2)
             close = abs(player.rect.centerx - self.rect.centerx) < SLAM_RANGE
@@ -345,11 +374,12 @@ class Boss(Mob):
         # --- summon zombies ---
         self.minions = [m for m in self.minions if m.health > 0]
         self.summon_timer -= 1
-        if self.summon_timer <= 0 and near and len(self.minions) < MAX_MINIONS:
+        if self.summon_timer <= 0 and near and not self.action and len(self.minions) < MAX_MINIONS:
             for side in (-1, 1):                     # one on each side of the boss
                 x = self.rect.centerx + side * 2 * TILE_SIZE
                 zombie = Mob(x, self.rect.bottom, world, True, mob_type=ZOMBIE)
                 if not world.solid_tiles_touching(zombie.rect):   # don't spawn inside walls
                     self.new_minions.append(zombie)
                     self.minions.append(zombie)
+            self.play("summon")
             self.summon_timer = SUMMON_COOLDOWN

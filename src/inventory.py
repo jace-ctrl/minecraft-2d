@@ -19,6 +19,11 @@ FURNACE_IN, FURNACE_FUEL, FURNACE_OUT = 46, 47, 48
 
 ARMOR = 49
 ARMOR_INDEXES = range(ARMOR, ARMOR + 4)
+# armor boxes in inventory.png: 6x6 insides at x=5, starting y=5, 7px apart
+ARMOR_X, ARMOR_Y, ARMOR_PITCH, ARMOR_INNER = 5, 5, 7, 6
+# trash: drop the held item here to delete it. Drawn by code (not in the textures),
+# in the empty bottom-right corner that all three windows share.
+TRASH = pygame.Rect(85, 37, 9, 9)
 
 
 # Where the flame and arrow icons sit in furnace.png (unscaled pixels)
@@ -109,7 +114,8 @@ class Inventory:
     def slot_rect(self, index):
         if index in ARMOR_INDEXES:
             row = index - ARMOR
-            return pygame.Rect(self.x + 5 * SCALE, self.y + (5 + row * 10) * SCALE, INNER, INNER)
+            size = ARMOR_INNER * SCALE
+            return pygame.Rect(self.x + ARMOR_X * SCALE, self.y + (ARMOR_Y + row * ARMOR_PITCH) * SCALE, size, size)
         if self.furnace and index >= FURNACE_IN:
             x, y = {FURNACE_IN: (32, 8), FURNACE_FUEL: (32, 31), FURNACE_OUT: (61, 18)}[index]
             return pygame.Rect(self.x + x * SCALE, self.y + y * SCALE, INNER, INNER)
@@ -128,6 +134,9 @@ class Inventory:
         row, col = divmod(index - 9, 9)
         return pygame.Rect(self.x + MAIN_X + col * PITCH, self.y + MAIN_Y + row * PITCH, INNER, INNER)
 
+    def trash_rect(self):
+        return pygame.Rect(self.x + TRASH.x * SCALE, self.y + TRASH.y * SCALE, TRASH.w * SCALE, TRASH.h * SCALE)
+
     def get(self, index):
         if index in ARMOR_INDEXES:
             return self.armor[index - ARMOR]
@@ -139,7 +148,7 @@ class Inventory:
 
     def get_count(self, index):
         if index in ARMOR_INDEXES:
-            return self.armor[index - ARMOR]
+            return self.armor_counts[index - ARMOR]
         if index >= FURNACE_IN:
             return self.furnace["counts"][index - FURNACE_IN]
         if index >= GRID:
@@ -176,6 +185,9 @@ class Inventory:
 
     def click(self, pos, button=1):
         shift = pygame.key.get_mods() & pygame.KMOD_SHIFT
+        if self.trash_rect().collidepoint(pos):
+            self.held, self.held_count = AIR, 0
+            return
         for i in self.slots():
             if self.slot_rect(i).collidepoint(pos):
                 if i in ARMOR_INDEXES and self.held != AIR:
@@ -360,6 +372,12 @@ class Inventory:
                         (0, 0, int(aw * f["progress"] / SMELT_FRAMES), ah))
         else:
             screen.blit(self.table_image if self.table else self.image, (self.x, self.y))
+        trash = self.trash_rect()
+        pygame.draw.rect(screen, (180, 180, 180), trash)
+        pygame.draw.rect(screen, (70, 70, 70), trash.inflate(2 * SCALE, 2 * SCALE), SCALE)   # same 1px border as the other slots
+        pad = 2 * SCALE
+        pygame.draw.line(screen, (200, 40, 40), (trash.left + pad, trash.top + pad), (trash.right - pad, trash.bottom - pad), SCALE)
+        pygame.draw.line(screen, (200, 40, 40), (trash.right - pad, trash.top + pad), (trash.left + pad, trash.bottom - pad), SCALE)
         for i in self.slots():
             self.draw_icon(screen, self.get(i), self.slot_rect(i).center, self.get_count(i))
         hovered = next((i for i in self.slots() if self.slot_rect(i).collidepoint(mouse_pos)), None)

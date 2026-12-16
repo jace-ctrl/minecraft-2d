@@ -10,7 +10,7 @@ from settings import (
     GRAVITY, JUMP_SPEED, MAX_FALL_SPEED, MAX_LIGHT, TILE_SIZE, FPS,
     ANIMATION_PACK, ARROW, COMPASS, MAX_HEALTH, MAX_AIR, SAFE_FALL_TILES, HURT_COOLDOWN,
     BLOCK_TEXTURES, MAX_HUNGER, HUNGER_DRAIN, HUNGER_TICK, FOOD_VALUES, KNOCKBACK, KNOCKBACK_UP, KNOCKBACK_FRICTION,
-    LADDER, CLIMB_SPEED, SPEED_PER_LEVEL,
+    LADDER, CLIMB_SPEED, SPEED_PER_LEVEL, ARMOR_LEVELS,
 )
 
 
@@ -60,6 +60,7 @@ class Player:
 
         self.facing_right = True
         self.health = MAX_HEALTH
+        self.armor = []          # main.py points this at inventory.armor
         self.vel_x = 0
         self.air = MAX_AIR
         self.hunger = MAX_HUNGER
@@ -100,6 +101,11 @@ class Player:
 
     def hurt(self, dmg, from_x=None):
         # from_x = the x position of whatever hit us, so we fly away from it
+        if from_x is not None:
+            # only attacks have a from_x; armor doesn't help with falling, hunger or drowning.
+            # each armor point blocks 4%, so full diamond (14) blocks 56%
+            points = sum(ARMOR_LEVELS.get(piece, 0) for piece in self.armor)
+            dmg = max(1, round(dmg * (1 - 0.04 * points)))
         self.health -= dmg
         if self.health <= 0:
             self.respawn()

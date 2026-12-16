@@ -269,11 +269,11 @@ ITEM_TEXTURES = {
     COOKED_PORKCHOP: "food/porkchop/cooked_porkchop",
     COAL_ITEM: "ores/coal/coal",
     DIAMOND_ITEM: "ores/diamond/diamond",
-    REDSTONE_ITEM: "ores/redstone/redstonedust",
-    JUMP_BERRY: "food/porkchop/jumpberry1",
-    JUMP_BERRY2: "food/porkchop/jumpberry2",
-    SPEED_BERRY: "food/porkchop/speedberry1",
-    SPEED_BERRY2: "food/porkchop/speedberry2",
+    REDSTONE_ITEM: "ores/redstone/redstone",
+    JUMP_BERRY: "food/berries/jump/jump1",
+    JUMP_BERRY2: "food/berries/jump/jump2",
+    SPEED_BERRY: "food/berries/speed/speed1",
+    SPEED_BERRY2: "food/berries/speed/speed2",
     IRON_HELMET: "armor/iron_helm",
     IRON_CHESTPLATE: "armor/iron_chest",
     IRON_LEGGINGS: "armor/iron_pant",
@@ -384,6 +384,10 @@ CAVE_DEPTH = 4              # tiles below the surface before cave music takes ov
 MUSIC_MOODS = {
     "surface": ["menu", "gameplay"],
     "cave": ["cave"],
+    # boss fight, one stage per third of its health; same tempo and length, so they stay in sync and crossfade on the beat
+    "boss_1": ["boss_1"],
+    "boss_2": ["boss_2"],
+    "boss_3": ["boss_3"],
 }
 
 # PLAYER
@@ -443,7 +447,7 @@ MOB_HEALTHS = {
 MOB_TEXTURES = {
     PIG: "pig",
     ZOMBIE: "zombie",
-    BOSS: "zombie"
+    BOSS: "zombieking"
 }
 MOB_BIOMES = {
     PIG: [GRASS],

@@ -19,7 +19,7 @@ class Hotbar:
 
         # 9 slots holding block ids. empty slots with air so there is always 9.
         self.slots = [AIR] * 9
-        self.counts = [0] * 8 + [1] * 1    # number of blocks in slot
+        self.counts = [0] * 9    # number of blocks in slot
         self.font = pygame.font.Font(None, 24)         # drawing numbers
         self.selected = 0
         self.name_timer = 0             # frames left to show the selected item's name

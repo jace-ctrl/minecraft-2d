@@ -290,7 +290,7 @@ def build_zombieking():
     def death(i, n):
         # staggers, topples over backwards, crown rolls off
         fall = [0, 0, 5, 18, 40, 65, 85, 90][i]
-        return {"root": (30 * fall / 90, 0, fall), "head": (0, 0, [0, -15, 10, 0, 0, 0, 0, 0][i]),
+        return {"root": (33 * min(fall, 60) / 60, 0, fall), "head": (0, 0, [0, -15, 10, 0, 0, 0, 0, 0][i]),
                 "arm_near": (0, 0, [0, 40, 80, 110, 90, 60, 30, 20][i]),
                 "arm_far": (0, 0, [0, 30, 60, 90, 70, 40, 20, 10][i]),
                 "crown": ([0, 0, 0, 0, -1, -3, -5, -5][i], [0, 2, 4, 6, 7, 6, 5, 5][i],
@@ -336,7 +336,7 @@ def build_zombieking():
         # way too dramatic: clutches his heart, spins, faceplants, legs twitch
         fall = [0, 0, 0, 0, -20, -55, -85, -90][i]
         twitch = 25 if i == 7 else 0
-        return {"root": ([0, 2, -2, 2, -8, -18, -26, -30][i], 0, fall),
+        return {"root": ([0, 2, -2, 2, -8, -21, -29, -31][i], 0, fall),
                 "body": (0, 0, [0, -10, 10, -10, 0, 0, 0, 0][i]),
                 "arm_near": (0, 0, [0, 110, 120, 110, 90, 50, 20, 10][i]),
                 "arm_far": (0, 0, [0, 60, -60, 60, 70, 40, 20, 10][i]),
@@ -346,10 +346,10 @@ def build_zombieking():
 
     key_anims(sc, parts, [("idle", 8, 6, True, idle), ("walk", 8, 10, True, walk),
                           ("idle_goofy", 8, 8, True, idle_goofy), ("walk_goofy", 8, 12, True, walk_goofy),
-                          ("cast", 8, 12, False, cast), ("slam", 8, 12, False, slam),
+                          ("cast", 8, 12, False, cast), ("slam", 8, 7, False, slam),
                           ("summon", 8, 8, True, summon), ("roar", 8, 10, False, roar),
                           ("death", 8, 8, False, death),
-                          ("cast_goofy", 8, 12, False, cast_goofy), ("slam_goofy", 8, 12, False, slam_goofy),
+                          ("cast_goofy", 8, 12, False, cast_goofy), ("slam_goofy", 8, 7, False, slam_goofy),
                           ("summon_goofy", 8, 8, True, summon_goofy), ("roar_goofy", 8, 10, False, roar_goofy),
                           ("death_goofy", 8, 8, False, death_goofy)],
               hidden=("fireball",))

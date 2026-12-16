@@ -26,6 +26,7 @@ from src.player import Player
 from src.camera import Camera
 from src.mob import Mob, Boss
 from src.music import Music
+from src.cheats import give_god_gear
 
 def game_mouse_pos(scale, offset_x, offset_y):
     # Convert the real mouse position (window pixels) into game-surface
@@ -180,6 +181,7 @@ def main():
         else:
             best_col, best_row = left
         player = Player(best_col * TILE_SIZE + TILE_SIZE // 2, best_row * TILE_SIZE)
+    player.armor = inventory.armor    # same list, so armor put on in the inventory protects the player
     mobs = []
     fireballs = []
     cracks = []
@@ -218,6 +220,8 @@ def main():
                         hotbar.select(event.key - pygame.K_1)
                 if event.key == pygame.K_e or (event.key == pygame.K_ESCAPE and inventory.open):
                     inventory.toggle()
+                if event.key == pygame.K_SLASH:
+                    give_god_gear(inventory)
 
             elif event.type == pygame.MOUSEWHEEL:
                 # scroll down = next slot, wraps around
@@ -322,7 +326,10 @@ def main():
         world_depth = world.rows - world.heights[col]
         underground = depth_blocks > CAVE_DEPTH
         hotbar.update_vertical_position(depth_blocks, world_depth)
-        music.update("cave" if underground else "surface")
+        if boss and boss.health > 0:  # boss music: stage 1 above 2/3 health, stage 2 above 1/3, then stage 3
+            music.update(f"boss_{3 - min(2, int(3 * boss.health / MOB_HEALTHS[BOSS]))}")
+        else:
+            music.update("cave" if underground else "surface")
         camera.update(player.rect)
         world.load_around(camera)
         screen_tiles = camera.width // TILE_SIZE
@@ -362,10 +369,13 @@ def main():
                 boss.new_fireballs.clear()
                 mobs.extend(boss.new_minions)
                 boss.new_minions.clear()
+                cracks.extend(boss.new_cracks)
+                boss.new_cracks.clear()
             fireballs = [f for f in fireballs if f.update(world, player)]
         # remove dead mobs and ones past the spawn range, so MOB_CAP doesn't fill up with far-off mobs
             mobs = [m for m in mobs
-                if m.health > 0 and (m is boss or abs(m.rect.centerx - player.rect.centerx) < far * TILE_SIZE)]
+                if (m.health > 0 or (m is boss and not boss.done_dying())) and (m is boss or abs(m.rect.centerx - player.rect.centerx) < far * TILE_SIZE)]
+        cracks = [c for c in cracks if c.update()]
         world.update_water()
         world.update_sand()
         for f in furnaces.values():
